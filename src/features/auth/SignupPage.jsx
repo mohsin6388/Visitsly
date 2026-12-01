@@ -41,6 +41,9 @@ export default function SignupPage() {
   const [fieldErrors, setFieldErrors] = useState({});
   const [loading, setLoading] = useState(false);
   const [plans, setPlans] = useState(null);
+  // Optional "Where is your business?" choice. null = user didn't touch it -> detected country.
+  const [bizCountry, setBizCountry] = useState(null);
+  const signupCountry = bizCountry || detected;
   const navigate = useNavigate();
   const plan = params.get("plan") || "";
 
@@ -58,11 +61,13 @@ export default function SignupPage() {
 
   useEffect(() => {
     publicApi
-      .plans({ country: detected })
+      .plans({ country: signupCountry })
       .then((r) => setPlans(r.data))
       .catch(() => {});
-  }, [detected]);
+  }, [signupCountry]);
   const chosen = plans?.plans?.find((p) => p.code === plan && !p.customPricing);
+  const taxRate = chosen?.taxRate ?? plans?.taxRate;
+  const taxLabel = chosen?.taxLabel || plans?.taxLabel || "VAT";
 
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
 
@@ -83,7 +88,7 @@ export default function SignupPage() {
         password: form.password,
         // Detected country: default region for the phone and the provisional
         // company country (confirmed in onboarding).
-        country: detected,
+        country: signupCountry,
         plan: plan || undefined,
       });
       navigate(
@@ -142,7 +147,11 @@ export default function SignupPage() {
         <div className="mb-4 flex items-center gap-2 rounded-xl border border-lp-teal/25 bg-lp-teal/10 px-3 py-2 text-sm text-lp-ink">
           <CheckCircle2 size={16} /> Plan: <strong>{chosen.name}</strong> —{" "}
           {money(chosen.monthly, chosen.currency)}/month after trial
-          {chosen.currency === "INR" ? " + 18% GST" : ""}
+          {chosen.currency === "INR"
+            ? " + 18% GST"
+            : chosen.currency === "AED"
+              ? ` + ${taxRate ? `${Math.round(taxRate * 100)}% ` : ""}${taxLabel}`
+              : ""}
         </div>
       )}
 
@@ -155,7 +164,29 @@ export default function SignupPage() {
             {error}
           </div>
         )}
-        <Field id="phone" error={fieldErrors.phone} label="WhatsApp / mobile number">
+        <Field id="bizCountry" label="Where is your business?">
+          <div className="flex gap-2">
+            {[
+              ["IN", "India"],
+              ["AE", "UAE"],
+            ].map(([code, name]) => (
+              <button
+                key={code}
+                type="button"
+                onClick={() => setBizCountry(code)}
+                aria-pressed={signupCountry === code}
+                className={`flex-1 rounded-xl border px-3 py-2 text-sm font-medium ${signupCountry === code ? "border-brand-600 bg-brand-50 text-brand-700" : "border-ink-200 text-ink-700 hover:bg-ink-50"}`}
+              >
+                {name}
+              </button>
+            ))}
+          </div>
+        </Field>
+        <Field
+          id="phone"
+          error={fieldErrors.phone}
+          label="WhatsApp / mobile number"
+        >
           <PhoneInput
             id="phone"
             country={dialCountry}
@@ -165,7 +196,13 @@ export default function SignupPage() {
             }}
             value={form.phone}
             onChange={(v) => setForm((f) => ({ ...f, phone: v }))}
-            placeholder={dialCountry === "IN" ? "98XXXXXXXX" : dialCountry === "AE" ? "50XXXXXXX" : "Mobile number"}
+            placeholder={
+              dialCountry === "IN"
+                ? "98XXXXXXXX"
+                : dialCountry === "AE"
+                  ? "50XXXXXXX"
+                  : "Mobile number"
+            }
             invalid={Boolean(fieldErrors.phone)}
           />
         </Field>

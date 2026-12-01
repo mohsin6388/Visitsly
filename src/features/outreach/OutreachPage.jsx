@@ -42,6 +42,7 @@ import {
   confirmDialog,
 } from "../../components/ui/index.jsx";
 import { errText } from "../../lib/saas.jsx";
+import { useMarket } from "../../lib/market.js";
 
 const CAMPAIGNS_KEY = ["outreach", "campaigns"];
 
@@ -84,10 +85,21 @@ const JOB_MORE = [
 ];
 
 /** Buttons for the common filters + a dropdown for the rarely used ones. */
-function FilterBar({ value, onChange, main, more, moreLabel = "More filters", label }) {
+function FilterBar({
+  value,
+  onChange,
+  main,
+  more,
+  moreLabel = "More filters",
+  label,
+}) {
   const inMore = more.some((item) => item.value === value);
   return (
-    <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label={label}>
+    <div
+      className="flex flex-wrap items-center gap-1.5"
+      role="group"
+      aria-label={label}
+    >
       {main.map((item) => (
         <button
           key={item.value || "all"}
@@ -105,9 +117,13 @@ function FilterBar({ value, onChange, main, more, moreLabel = "More filters", la
         onChange={(e) => onChange(e.target.value || (inMore ? "" : value))}
         className={`rounded-full border px-3 py-1 text-xs font-semibold outline-none transition ${inMore ? "border-brand-600 bg-brand-600 text-white" : "border-ink-200 bg-white text-ink-600 hover:bg-ink-50 dark:border-ink-700 dark:bg-ink-800 dark:text-ink-300"}`}
       >
-        <option value="" className="text-ink-900">{inMore ? "Clear filter" : moreLabel}</option>
+        <option value="" className="text-ink-900">
+          {inMore ? "Clear filter" : moreLabel}
+        </option>
         {more.map((item) => (
-          <option key={item.value} value={item.value} className="text-ink-900">{item.label}</option>
+          <option key={item.value} value={item.value} className="text-ink-900">
+            {item.label}
+          </option>
         ))}
       </select>
     </div>
@@ -115,6 +131,7 @@ function FilterBar({ value, onChange, main, more, moreLabel = "More filters", la
 }
 
 function StatCard({ icon: Icon, label, value, tone, hint, loading }) {
+  const mk = useMarket();
   return (
     <div className="card !p-4">
       <div className="flex items-center gap-3">
@@ -129,7 +146,7 @@ function StatCard({ icon: Icon, label, value, tone, hint, loading }) {
             <Skeleton className="mt-1 h-6 w-14" />
           ) : (
             <p className="font-display text-xl font-bold text-ink-900 dark:text-white">
-              {Number(value || 0).toLocaleString("en-IN")}
+              {Number(value || 0).toLocaleString(mk.locale)}
             </p>
           )}
         </div>
@@ -142,6 +159,7 @@ function StatCard({ icon: Icon, label, value, tone, hint, loading }) {
 }
 
 export default function OutreachPage({ channel }) {
+  const mk = useMarket();
   const meta = CHANNEL_META[channel];
   const Icon = meta.icon;
   const qc = useQueryClient();
@@ -307,7 +325,8 @@ export default function OutreachPage({ channel }) {
       action === "cancel" &&
       !(await confirmDialog({
         title: `Cancel "${campaign.name}"?`,
-        message: "Unsent messages will not go out. Already sent messages are not affected.",
+        message:
+          "Unsent messages will not go out. Already sent messages are not affected.",
         confirmLabel: "Cancel campaign",
         cancelLabel: "Keep running",
         danger: true,
@@ -318,7 +337,8 @@ export default function OutreachPage({ channel }) {
       action === "delete" &&
       !(await confirmDialog({
         title: `Delete "${campaign.name}"?`,
-        message: "The campaign and its send history are removed. Your contacts and their chats stay.",
+        message:
+          "The campaign and its send history are removed. Your contacts and their chats stay.",
         confirmLabel: "Delete campaign",
         danger: true,
       }))
@@ -400,7 +420,7 @@ export default function OutreachPage({ channel }) {
         ) : queued > 0 && summaryAll?.[channel]?.nextRunAt ? (
           <>
             <Clock size={18} /> Next batch:{" "}
-            <b>{fmtDateTime(summaryAll[channel].nextRunAt)}</b>
+            <b>{fmtDateTime(summaryAll[channel].nextRunAt, mk)}</b>
           </>
         ) : (
           <>
@@ -491,7 +511,10 @@ export default function OutreachPage({ channel }) {
           <FilterBar
             label="Campaign filter"
             value={campaignTab}
-            onChange={(v) => { setCampaignTab(v); setCampaignId(""); }}
+            onChange={(v) => {
+              setCampaignTab(v);
+              setCampaignId("");
+            }}
             main={CAMPAIGN_MAIN}
             more={CAMPAIGN_MORE}
             moreLabel="More"
@@ -538,7 +561,7 @@ export default function OutreachPage({ channel }) {
               }
             >
               {campaignTab || search
-                ? "Try another filter or select \"All\"."
+                ? 'Try another filter or select "All".'
                 : "Add contacts in Upload Data, then create a campaign here."}
             </EmptyState>
           </div>
@@ -557,7 +580,13 @@ export default function OutreachPage({ channel }) {
                     setCampaignId(opening ? c._id : "");
                     setPage(1);
                     setFilter("");
-                    if (opening) requestAnimationFrame(() => contactsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
+                    if (opening)
+                      requestAnimationFrame(() =>
+                        contactsRef.current?.scrollIntoView({
+                          behavior: "smooth",
+                          block: "start",
+                        }),
+                      );
                   }}
                   onAction={handleAction}
                 />
@@ -605,7 +634,10 @@ export default function OutreachPage({ channel }) {
           <FilterBar
             label="Contact status filter"
             value={filter}
-            onChange={(v) => { setFilter(v); setPage(1); }}
+            onChange={(v) => {
+              setFilter(v);
+              setPage(1);
+            }}
             main={JOB_MAIN}
             more={JOB_MORE}
             moreLabel="More"
@@ -665,7 +697,11 @@ export default function OutreachPage({ channel }) {
                 >
                   <td className="px-4 py-3 font-medium text-ink-900 dark:text-white">
                     {j.name}
-                    {j.leadDeleted && <span className="ml-2 rounded-full bg-ink-100 px-1.5 py-0.5 text-[10px] font-semibold text-ink-500 dark:bg-ink-800">Removed from contacts</span>}
+                    {j.leadDeleted && (
+                      <span className="ml-2 rounded-full bg-ink-100 px-1.5 py-0.5 text-[10px] font-semibold text-ink-500 dark:bg-ink-800">
+                        Removed from contacts
+                      </span>
+                    )}
                   </td>
                   <td className="px-4 py-3 text-ink-600 dark:text-ink-300">
                     {meta.contact(j)}
@@ -674,15 +710,27 @@ export default function OutreachPage({ channel }) {
                     {j.dayNumber ? `Day ${j.dayNumber}` : "—"}
                   </td>
                   <td className="px-4 py-3">
-                    {j.lastError && (j.status === "failed" || j.status === "paused" || j.scheduled) ? (
+                    {j.lastError &&
+                    (j.status === "failed" ||
+                      j.status === "paused" ||
+                      j.scheduled) ? (
                       <button
                         type="button"
-                        onClick={() => showSendError(j.lastErrorRaw || j.lastError, j.errorCode)}
+                        onClick={() =>
+                          showSendError(
+                            j.lastErrorRaw || j.lastError,
+                            j.errorCode,
+                          )
+                        }
                         className="inline-flex items-center gap-1.5 rounded-full hover:opacity-80"
                         title="See why"
                       >
                         <StatusChip job={j} />
-                        <Info size={14} className="text-red-500" aria-label="See why it failed" />
+                        <Info
+                          size={14}
+                          className="text-red-500"
+                          aria-label="See why it failed"
+                        />
                       </button>
                     ) : (
                       <StatusChip job={j} />
@@ -698,7 +746,7 @@ export default function OutreachPage({ channel }) {
           <div className="mt-3 flex items-center justify-between text-sm text-ink-500 dark:text-ink-400">
             <span>
               Page {pagination.page} / {pagination.totalPages} ·{" "}
-              {pagination.total.toLocaleString("en-IN")} contacts{" "}
+              {pagination.total.toLocaleString(mk.locale)} contacts{" "}
               {isFetching && "· updating…"}
             </span>
             <div className="flex gap-2">

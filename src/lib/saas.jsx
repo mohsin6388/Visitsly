@@ -28,7 +28,9 @@ export function showUpgrade(message, extra = {}) {
   showDialog({
     tone: "info",
     title: extra.title || "Upgrade your plan",
-    message: owner ? message : `${message}\n\nAsk your account owner to upgrade.`,
+    message: owner
+      ? message
+      : `${message}\n\nAsk your account owner to upgrade.`,
     links: owner ? [{ label: "See plans & upgrade", href: "/billing" }] : [],
   });
 }
@@ -246,7 +248,11 @@ export function Notice({ msg }) {
 }
 
 export const errText = (err, fallback = "Something went wrong") => {
-  if (err && !err.response && (err.code === "ECONNABORTED" || /timeout/i.test(err.message || "")))
+  if (
+    err &&
+    !err.response &&
+    (err.code === "ECONNABORTED" || /timeout/i.test(err.message || ""))
+  )
     return "The server took too long to respond. Check your internet and try again.";
   if (err && !err.response && err.isAxiosError)
     return "Could not reach the server. Check your connection and try again.";
@@ -264,6 +270,9 @@ export const SOURCE_LABEL = {
   "99acres": "99acres",
   magicbricks: "MagicBricks",
   housing: "Housing.com",
+  propertyfinder: "Property Finder",
+  bayut: "Bayut",
+  dubizzle: "Dubizzle",
   nobroker: "NoBroker",
   email_lead: "Email",
   channel_partner: "Channel partner",
