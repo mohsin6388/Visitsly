@@ -1198,6 +1198,12 @@ export default function CampaignLauncher({
                         </h3>
                         <p className="mt-1 text-xs text-ink-500 dark:text-ink-400">
                           Needed for the first message.
+                          {mk.isAE && (
+                            <span className="mt-1 block font-semibold text-amber-600 dark:text-amber-400">
+                              Property promote kar rahe ho to message me permit
+                              number zaroor likho.
+                            </span>
+                          )}
                         </p>
                       </div>
                       {templatesLoading ? (
@@ -1370,6 +1376,12 @@ export default function CampaignLauncher({
                         </h3>
                         <p className="mt-1 text-xs text-ink-500 dark:text-ink-400">
                           Personalized for each contact.
+                          {mk.isAE && (
+                            <span className="mt-1 block font-semibold text-amber-600 dark:text-amber-400">
+                              Property promote kar rahe ho to message me permit
+                              number zaroor likho.
+                            </span>
+                          )}
                         </p>
                       </div>
                       <Link

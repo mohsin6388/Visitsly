@@ -25,6 +25,7 @@ import { confirmDialog } from "../../components/ui/index.jsx";
 import { useFeature } from "../saas/UpgradeCard.jsx";
 import { showUpgrade } from "../../lib/saas.jsx";
 import { useMarket } from "../../lib/market.js";
+import PortalWebhookCard from "./PortalWebhookCard.jsx";
 
 function loadFacebookSdk(appId, version) {
   if (window.FB) return Promise.resolve(window.FB);
@@ -263,6 +264,7 @@ export default function LeadSourcesPage() {
       </section>
 
       <TestLead />
+      {mk.isAE && <PortalWebhookCard syncKey={s.hostedFormUrl} />}
 
       <div className="flex flex-wrap gap-2">
         {TABS.map(([key, label, Icon]) => (

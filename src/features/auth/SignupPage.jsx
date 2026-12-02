@@ -3,6 +3,7 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Loader2, ArrowRight, Eye, EyeOff, CheckCircle2 } from "lucide-react";
 import { authApi } from "../../api/authApi.js";
 import { publicApi } from "../../api/saasApi.js";
+import LegalLinks from "../../components/LegalLinks.jsx";
 import { detectCountry, initialCountry } from "../../lib/country.js";
 import { money } from "../../lib/saas.jsx";
 import PhoneInput, { toInternational } from "../../components/PhoneInput.jsx";
@@ -245,6 +246,13 @@ export default function SignupPage() {
           {loading ? "Creating account…" : "Start free trial"}
           {!loading && <ArrowRight size={18} />}
         </button>
+        <LegalLinks
+          termsUrl={plans?.termsUrl}
+          privacyUrl={plans?.privacyUrl}
+          prefix="By signing up you agree to the "
+          joiner=" and "
+          className="text-center text-xs text-slate-500"
+        />
       </form>
       <p className="mt-4 text-center text-sm text-slate-600">
         Already have an account?{" "}

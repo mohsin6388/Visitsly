@@ -24,6 +24,7 @@ import {
 import { ROLE_LABEL, ROLE_HELP, fmtDate } from "../../lib/saas.jsx";
 import { COUNTRY_OPTIONS } from "../../lib/country.js";
 import { useMarket } from "../../lib/market.js";
+import MemberBrnInput from "./MemberBrnInput.jsx";
 import { confirmDialog, Modal } from "../../components/ui/index.jsx";
 
 function CompanyProfile() {
@@ -44,7 +45,9 @@ function CompanyProfile() {
         billingEmail: org.billingEmail || "",
         phone: org.phone || "",
         country: org.country || "IN",
-        ...(mk.isAE ? { taxId: org.taxId || "" } : {}),
+        ...(mk.isAE
+          ? { taxId: org.taxId || "", brokerOrn: org.brokerOrn || "" }
+          : {}),
       });
   }, [org, form]);
   if (!form) return null;
@@ -183,6 +186,24 @@ function CompanyProfile() {
           )}
         </label>
       </div>
+      {mk.isAE && (
+        <div className="mt-4 grid gap-4 sm:grid-cols-2">
+          <label className="text-sm">
+            <span className="mb-1 block font-medium text-ink-700 dark:text-ink-200">
+              Broker ORN
+            </span>
+            <input
+              className="input-field font-mono"
+              maxLength={30}
+              value={form.brokerOrn || ""}
+              onChange={set("brokerOrn")}
+            />
+            <span className="mt-1 block text-xs text-ink-400">
+              Shown on your quotes.
+            </span>
+          </label>
+        </div>
+      )}
       <div className="mt-4 flex items-center gap-3">
         <button className="btn-primary gap-2" disabled={saving}>
           {saving && <Loader2 size={15} className="animate-spin" />}Save
@@ -519,6 +540,7 @@ export default function TeamPage() {
   const qc = useQueryClient();
   const org = useAuthStore((s) => s.org);
   const me = useAuthStore((s) => s.user);
+  const mk = useMarket();
   const { data, isLoading } = useQuery({
     queryKey: ["team"],
     queryFn: orgApi.team,
@@ -717,6 +739,12 @@ export default function TeamPage() {
                             )}
                           </p>
                           <p className="text-xs text-ink-500">{m.email}</p>
+                          {mk.isAE && (!isOwner || isMe) && (
+                            <MemberBrnInput
+                              member={m}
+                              onSave={(brnNumber) => update(m, { brnNumber })}
+                            />
+                          )}
                         </td>
                         <td className="py-2.5 pr-3">
                           <span className="font-medium">

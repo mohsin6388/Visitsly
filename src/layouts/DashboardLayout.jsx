@@ -50,10 +50,12 @@ import { orgApi } from "../api/saasApi.js";
 import { conversationApi } from "../api/conversationApi.js";
 import SupportNavButton from "../features/saas/SupportNavButton.jsx";
 import SubscriptionBanner from "../features/saas/SubscriptionBanner.jsx";
+import DemoBanner from "../features/saas/DemoBanner.jsx";
 import LiveSendingPanel from "../features/outreach/LiveSendingPanel.jsx";
 import { authApi } from "../api/authApi.js";
 import { useOutreachSummaryLive } from "../hooks/useOutreachLive.js";
 import { Toaster, toast, PageLoader } from "../components/ui/index.jsx";
+import LegalLinks from "../components/LegalLinks.jsx";
 import { showUpgrade } from "../lib/saas.jsx";
 import { getSocket } from "../lib/socket.js";
 
@@ -705,6 +707,7 @@ export default function DashboardLayout() {
       )}
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
         <SubscriptionBanner />
+        <DemoBanner />
         <LiveSendingPanel />
         <header className="flex h-[72px] flex-shrink-0 items-center justify-between border-b border-slate-200/80 bg-white/95 px-4 backdrop-blur dark:border-ink-800 dark:bg-ink-900 sm:px-6">
           <div className="flex min-w-0 items-center gap-3">
@@ -803,6 +806,11 @@ export default function DashboardLayout() {
           <Suspense fallback={<PageLoader />}>
             <Outlet />
           </Suspense>
+          <LegalLinks
+            termsUrl={org?.termsUrl}
+            privacyUrl={org?.privacyUrl}
+            className="mt-8 text-center text-xs text-ink-400"
+          />
         </main>
       </div>
       <Toaster />

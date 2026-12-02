@@ -112,6 +112,8 @@ function mergeMessages(existing, incoming) {
 /* Send brochure / photos of a project in one click                    */
 /* ------------------------------------------------------------------ */
 function PropertyMediaModal({ open, onClose, conversation, onSent }) {
+  const mkMedia = useMarket();
+  const navigateMedia = useNavigate();
   const [query, setQuery] = useState("");
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -147,7 +149,19 @@ function PropertyMediaModal({ open, onClose, conversation, onSent }) {
       onSent?.(r.data?.messages || []);
       onClose();
     } catch (err) {
-      showDialog({ title: "Could not send", message: errText(err) });
+      if (
+        mkMedia.isAE &&
+        err?.response?.data?.details?.code === "AD_GUARD_BLOCKED"
+      ) {
+        showDialog({
+          title: "Advertising permit missing",
+          message: `${p.projectName ? p.projectName + ": " : ""}This property has no valid advertising permit. Add or renew the permit first, then send again.`,
+          actionLabel: "Open Properties",
+          onAction: () => navigateMedia("/properties"),
+        });
+      } else {
+        showDialog({ title: "Could not send", message: errText(err) });
+      }
     } finally {
       setBusy("");
     }

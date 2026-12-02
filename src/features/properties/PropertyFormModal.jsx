@@ -27,6 +27,14 @@ const EMPTY_FORM = {
   amenitiesText: "",
   parking: false,
   reraNumber: "",
+  permitNumber: "",
+  permitExpiry: "",
+  permitQrUrl: "",
+  developerName: "",
+  handoverDate: "",
+  isFreehold: "",
+  serviceChargePerSqft: "",
+  escrowAccountNote: "",
   nearbyMetro: "",
   nearbySchool: "",
   nearbyHospital: "",
@@ -54,6 +62,23 @@ export default function PropertyFormModal({ property, onClose, onSaved }) {
           amenitiesText: (property.amenities || []).join(", "),
           parking: property.parking || false,
           reraNumber: property.reraNumber || "",
+          permitNumber: property.permitNumber || "",
+          permitExpiry: property.permitExpiry
+            ? String(property.permitExpiry).slice(0, 10)
+            : "",
+          permitQrUrl: property.permitQrUrl || "",
+          developerName: property.developerName || "",
+          handoverDate: property.handoverDate
+            ? String(property.handoverDate).slice(0, 10)
+            : "",
+          isFreehold:
+            property.isFreehold === true
+              ? "true"
+              : property.isFreehold === false
+                ? "false"
+                : "",
+          serviceChargePerSqft: property.serviceChargePerSqft ?? "",
+          escrowAccountNote: property.escrowAccountNote || "",
           nearbyMetro: property.nearbyMetro || "",
           nearbySchool: property.nearbySchool || "",
           nearbyHospital: property.nearbyHospital || "",
@@ -138,6 +163,22 @@ export default function PropertyFormModal({ property, onClose, onSaved }) {
           .filter(Boolean),
         parking: form.parking,
         reraNumber: form.reraNumber,
+        ...(mk.isAE
+          ? {
+              permitNumber: form.permitNumber,
+              permitExpiry: form.permitExpiry || null,
+              permitQrUrl: form.permitQrUrl,
+              developerName: form.developerName,
+              handoverDate: form.handoverDate || null,
+              isFreehold:
+                form.isFreehold === "" ? null : form.isFreehold === "true",
+              serviceChargePerSqft:
+                form.serviceChargePerSqft === ""
+                  ? null
+                  : Number(form.serviceChargePerSqft),
+              escrowAccountNote: form.escrowAccountNote,
+            }
+          : {}),
         nearbyMetro: form.nearbyMetro,
         nearbySchool: form.nearbySchool,
         nearbyHospital: form.nearbyHospital,
@@ -281,9 +322,72 @@ export default function PropertyFormModal({ property, onClose, onSaved }) {
 
           <Field
             label={`${mk.complianceLabel} Number`}
-            value={form.reraNumber}
-            onChange={set("reraNumber")}
+            value={mk.isAE ? form.permitNumber : form.reraNumber}
+            onChange={set(mk.isAE ? "permitNumber" : "reraNumber")}
           />
+
+          {mk.isAE && (
+            <div className="space-y-3">
+              <div className="grid grid-cols-2 gap-3">
+                <Field
+                  label="Permit Expiry"
+                  type="date"
+                  value={form.permitExpiry}
+                  onChange={set("permitExpiry")}
+                />
+                <Field
+                  label="Handover Date"
+                  type="date"
+                  value={form.handoverDate}
+                  onChange={set("handoverDate")}
+                />
+              </div>
+              <Field
+                label="Permit QR URL"
+                type="url"
+                placeholder="https://"
+                value={form.permitQrUrl}
+                onChange={set("permitQrUrl")}
+              />
+              <Field
+                label="Developer Name"
+                maxLength={150}
+                value={form.developerName}
+                onChange={set("developerName")}
+              />
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-ink-500 dark:text-ink-400">
+                    Ownership
+                  </label>
+                  <select
+                    value={form.isFreehold}
+                    onChange={set("isFreehold")}
+                    className="w-full rounded-lg border border-ink-200 bg-white px-3 py-2 text-sm dark:border-ink-700 dark:bg-ink-800 dark:text-white"
+                  >
+                    <option value="">Not specified</option>
+                    <option value="true">Freehold</option>
+                    <option value="false">Leasehold</option>
+                  </select>
+                </div>
+                <Field
+                  label="Service charge (AED / sq.ft / year)"
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={form.serviceChargePerSqft}
+                  onChange={set("serviceChargePerSqft")}
+                />
+              </div>
+              <TextArea
+                label="Escrow account note"
+                rows={2}
+                maxLength={500}
+                value={form.escrowAccountNote}
+                onChange={set("escrowAccountNote")}
+              />
+            </div>
+          )}
 
           <div className="grid grid-cols-3 gap-3">
             <Field
