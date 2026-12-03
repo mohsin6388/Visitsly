@@ -61,18 +61,29 @@ const COLUMNS = [
 ];
 
 // AE: Dubai labels + permit number column (India columns unchanged)
+// const columnsFor = (isAE) =>
+//   !isAE
+//     ? COLUMNS
+//     : COLUMNS.map((c) =>
+//         c.key === "budgetMin"
+//           ? { ...c, label: mk.isAE ? "Price from (AED)" : "Price from (₹)" }
+//           : c.key === "budgetMax"
+//             ? { ...c, label: mk.isAE ? "Price to (AED)" : "Price to (₹)" }
+//             : c.key === "reraNumber"
+//               ? { ...c, key: "permitNumber", label: "Permit no." }
+//               : c,
+//       );
+
 const columnsFor = (isAE) =>
-  !isAE
-    ? COLUMNS
-    : COLUMNS.map((c) =>
-        c.key === "budgetMin"
-          ? { ...c, label: mk.isAE ? "Price from (AED)" : "Price from (₹)" }
-          : c.key === "budgetMax"
-            ? { ...c, label: mk.isAE ? "Price to (AED)" : "Price to (₹)" }
-            : c.key === "reraNumber"
-              ? { ...c, key: "permitNumber", label: "Permit no." }
-              : c,
-      );
+  COLUMNS.map((c) =>
+    c.key === "budgetMin"
+      ? { ...c, label: isAE ? "Price from (AED)" : "Price from (₹)" }
+      : c.key === "budgetMax"
+        ? { ...c, label: isAE ? "Price to (AED)" : "Price to (₹)" }
+        : isAE && c.key === "reraNumber"
+          ? { ...c, key: "permitNumber", label: "Permit no." }
+          : c,
+  );
 
 const STATUS_TONE = {
   available:
