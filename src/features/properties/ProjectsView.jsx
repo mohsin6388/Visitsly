@@ -26,7 +26,9 @@ const range = (values, fmt) => {
 const first = (units, key) =>
   units.map((u) => u[key]).find((v) => v && String(v).trim()) || "";
 const uniq = (list) => [
-  ...new Set(list.map((v) => String(v).trim()).filter(Boolean)),
+  ...new Set(
+    list.map((v) => (v == null ? "" : String(v).trim())).filter(Boolean),
+  ),
 ];
 
 function Detail({ label, children }) {
@@ -157,11 +159,11 @@ export default function ProjectsView({
     const picked = ids.filter((id) => selected.includes(id)).length;
     const price = range(
       list.flatMap((u) => [u.budgetMin, u.budgetMax]),
-      fmtMoney,
+      (n) => (mk.isAE ? mk.formatCompactMoney(n) : fmtMoney(n)),
     );
     const size = range(
       list.map((u) => u.sizeSqft),
-      (n) => `${Number(n).toLocaleString("en-IN")} sq ft`,
+      (n) => `${Number(n).toLocaleString(mk.isAE ? "en-AE" : "en-IN")} sq ft`,
     );
     const bhks = uniq(list.map((u) => u.bhk)).join(", ");
     const types = uniq(list.map((u) => u.propertyType)).join(", ");
@@ -223,7 +225,9 @@ export default function ProjectsView({
           <Detail label="Builder">{first(list, "builderName")}</Detail>
           <Detail label="Price">{price || "Not set"}</Detail>
           <Detail label="Size">{size}</Detail>
-          <Detail label="RERA">{rera}</Detail>
+          <Detail label={mk.isAE ? "Trakheesi" : "RERA"}>
+            {mk.isAE ? uniq(list.map((u) => u.permitNumber)).join(", ") : rera}
+          </Detail>
           <Detail label="Nearby metro">{metro}</Detail>
           <Detail label="Nearby school">{school}</Detail>
           <Detail label="Nearby hospital">{hospital}</Detail>

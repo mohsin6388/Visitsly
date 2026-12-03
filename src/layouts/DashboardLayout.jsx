@@ -135,7 +135,7 @@ const NAV_GROUPS = [
     children: [
       {
         to: "/email/setup",
-        hideLocked: true,
+        // hideLocked: true,
         label: "Setup",
         icon: Settings2,
         roles: ["owner"],
@@ -143,7 +143,7 @@ const NAV_GROUPS = [
       },
       {
         to: "/outreach/email",
-        hideLocked: true,
+        // hideLocked: true,
         label: "Campaigns",
         icon: Mail,
         channel: "email",
@@ -152,7 +152,7 @@ const NAV_GROUPS = [
       },
       {
         to: "/email/templates",
-        hideLocked: true,
+        // hideLocked: true,
         label: "Templates",
         icon: FileText,
         roles: ["owner"],
@@ -160,7 +160,7 @@ const NAV_GROUPS = [
       },
       {
         to: "/email/details",
-        hideLocked: true,
+        // hideLocked: true,
         label: "Email details",
         icon: ListChecks,
         roles: ["owner"],
