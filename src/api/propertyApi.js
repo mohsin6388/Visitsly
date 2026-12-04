@@ -20,7 +20,8 @@ export const propertyApi = {
   },
   importConfirm: (rows) =>
     api.post("/properties/import/confirm", { rows }).then((r) => r.data),
-  exportUrl: () => `${api.defaults.baseURL}/properties/export`,
+  // Export goes through the axios client so the auth token is sent (blob = file download).
+  exportFile: () => api.get("/properties/export", { responseType: "blob" }),
 
   uploadBrochure: ({ brochure, images = [] }) => {
     const form = new FormData();
@@ -42,8 +43,12 @@ export const propertyApi = {
     if (brochure) form.append("brochure", brochure);
     images.forEach((image) => form.append("images", image));
     // Upload + Cloudinary + AI extraction can take a while.
-    return api.post("/properties/brochure/extract", form, { timeout: 180000 }).then((r) => r.data);
+    return api
+      .post("/properties/brochure/extract", form, { timeout: 180000 })
+      .then((r) => r.data);
   },
   confirmBrochure: (payload) =>
-    api.post("/properties/brochure/confirm", payload, { timeout: 60000 }).then((r) => r.data),
+    api
+      .post("/properties/brochure/confirm", payload, { timeout: 60000 })
+      .then((r) => r.data),
 };

@@ -1,8 +1,11 @@
 import axios from "axios";
 import { useAuthStore } from "../store/authStore.js";
 
-const configuredBaseURL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000/api/';
-const baseURL = configuredBaseURL.endsWith('/') ? configuredBaseURL : `${configuredBaseURL}/`;
+const configuredBaseURL =
+  import.meta.env.VITE_API_BASE_URL || "http://localhost:5000/api/";
+const baseURL = configuredBaseURL.endsWith("/")
+  ? configuredBaseURL
+  : `${configuredBaseURL}/`;
 
 export const api = axios.create({
   baseURL,
@@ -44,7 +47,11 @@ api.interceptors.response.use(
         originalRequest.headers.Authorization = `Bearer ${data.data.accessToken}`;
         return api(originalRequest);
       } catch (refreshError) {
-        useAuthStore.getState().clearSession();
+        // Session really ended: flag it so the login page can say "Session expired".
+        // (Only if someone was logged in; the route guard sends them to /login with the current page in `from`.)
+        const auth = useAuthStore.getState();
+        if (auth.user) auth.expireSession();
+        else auth.clearSession();
         return Promise.reject(refreshError);
       }
     }
@@ -52,10 +59,15 @@ api.interceptors.response.use(
     // SaaS: trial over / payment due (402) or plan limit hit (403 PLAN_LIMIT)
     // → tell the layout so it can show an "Upgrade" prompt anywhere in the app.
     const code = error.response?.data?.details?.code;
-    if (status === 402 || code === 'PLAN_LIMIT') {
-      window.dispatchEvent(new CustomEvent('propai:billing', {
-        detail: { code: code || 'SUBSCRIPTION_INACTIVE', message: error.response?.data?.message },
-      }));
+    if (status === 402 || code === "PLAN_LIMIT") {
+      window.dispatchEvent(
+        new CustomEvent("propai:billing", {
+          detail: {
+            code: code || "SUBSCRIPTION_INACTIVE",
+            message: error.response?.data?.message,
+          },
+        }),
+      );
     }
 
     return Promise.reject(error);

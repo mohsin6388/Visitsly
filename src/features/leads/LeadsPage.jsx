@@ -41,16 +41,17 @@ import { useOrgRole, useCan } from "../../store/authStore.js";
 import { showUpgrade, errText } from "../../lib/saas.jsx";
 import { useWhatsappNumbers, NumberBadge } from "../../lib/whatsappNumbers.jsx";
 
-const fmtDate = (v) => {
+const fmtDate = (v, mk) => {
   if (!v) return "—";
   const d = new Date(v);
   return Number.isNaN(d.getTime())
     ? "—"
-    : d.toLocaleString("en-IN", {
+    : d.toLocaleString(mk?.locale || "en-IN", {
         day: "numeric",
         month: "short",
         hour: "2-digit",
         minute: "2-digit",
+        ...(mk?.timezone ? { timeZone: mk.timezone } : {}),
       });
 };
 const sourceLabel = (s) =>
@@ -85,6 +86,7 @@ function Pill({ tone, children }) {
 }
 
 function Stat({ label, value, icon: Icon, tone, active, onClick, loading }) {
+  const mk = useMarket();
   return (
     <button
       type="button"
@@ -103,7 +105,7 @@ function Stat({ label, value, icon: Icon, tone, active, onClick, loading }) {
             <Skeleton className="mt-1 h-7 w-12" />
           ) : (
             <p className="font-display text-2xl font-bold text-ink-900 dark:text-white">
-              {Number(value || 0).toLocaleString("en-IN")}
+              {Number(value || 0).toLocaleString(mk.locale)}
             </p>
           )}
         </div>
@@ -718,7 +720,7 @@ export default function LeadsPage({ mode = "all" }) {
                           <td className="px-3 py-3">
                             <Pill tone={sendTone}>{sendText}</Pill>
                             <p className="mt-1 text-[11px] text-ink-400">
-                              {fmtDate(lead.whatsappSentAt)}
+                              {fmtDate(lead.whatsappSentAt, mk)}
                             </p>
                           </td>
                           <td className="px-3 py-3">
@@ -731,7 +733,7 @@ export default function LeadsPage({ mode = "all" }) {
                             )}
                             <p className="mt-1 text-[11px] text-ink-400">
                               {lead.whatsappReplyAt
-                                ? fmtDate(lead.whatsappReplyAt)
+                                ? fmtDate(lead.whatsappReplyAt, mk)
                                 : ""}
                             </p>
                           </td>
@@ -742,7 +744,7 @@ export default function LeadsPage({ mode = "all" }) {
                             </p>
                             <p className="mt-1 text-[11px] text-ink-400">
                               {lead.whatsappLastMessageAt
-                                ? fmtDate(lead.whatsappLastMessageAt)
+                                ? fmtDate(lead.whatsappLastMessageAt, mk)
                                 : "No messages"}
                             </p>
                             {multiNumbers && lead.conversationStarted && (
@@ -777,7 +779,7 @@ export default function LeadsPage({ mode = "all" }) {
                             </span>
                           </td>
                           <td className="whitespace-nowrap px-3 py-3 text-xs text-ink-500 dark:text-ink-400">
-                            {fmtDate(lead.createdAt)}
+                            {fmtDate(lead.createdAt, mk)}
                           </td>
                           <td className="px-3 py-3">
                             <div className="flex justify-end gap-1">
@@ -815,7 +817,7 @@ export default function LeadsPage({ mode = "all" }) {
                                   )}
                                 </button>
                               )}
-                              {mk.isAE && (
+                              {mk.isAE && can("leadEdit") && (
                                 <button
                                   aria-label={`Cost sheet for ${lead.name}`}
                                   title="Cost sheet"

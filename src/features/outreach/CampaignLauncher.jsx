@@ -834,7 +834,7 @@ export default function CampaignLauncher({
                   {emailEstimate.cost.toLocaleString(mk.locale, {
                     minimumFractionDigits: 2,
                   })}{" "}
-                  + GST ={" "}
+                  + {mk.taxLabel} ={" "}
                   <b>
                     {sym}
                     {emailEstimate.costWithGst.toLocaleString(mk.locale, {

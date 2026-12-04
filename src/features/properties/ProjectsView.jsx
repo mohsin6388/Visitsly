@@ -316,7 +316,9 @@ export default function ProjectsView({
                       u.bhk && `${u.bhk} BHK`,
                       u.floor && `Floor ${u.floor}`,
                       u.sizeSqft && `${u.sizeSqft} sq ft`,
-                      range([u.budgetMin, u.budgetMax], fmtMoney),
+                      range([u.budgetMin, u.budgetMax], (n) =>
+                        mk.isAE ? mk.formatCompactMoney(n) : fmtMoney(n),
+                      ),
                       u.availability && u.availability !== "available"
                         ? u.availability
                         : "",

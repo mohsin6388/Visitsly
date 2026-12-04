@@ -240,7 +240,7 @@ export default function LeadSourcesPage() {
                   key={r.source}
                   title={
                     r.lastAt
-                      ? `Aakhri lead: ${new Date(r.lastAt).toLocaleString("en-IN")}`
+                      ? `Aakhri lead: ${new Date(r.lastAt).toLocaleString(mk.locale, mk.timezone ? { timeZone: mk.timezone } : undefined)}`
                       : ""
                   }
                   className="rounded-full bg-ink-100 px-3 py-1 text-xs font-medium text-ink-700 dark:bg-ink-800 dark:text-ink-200"
@@ -250,7 +250,7 @@ export default function LeadSourcesPage() {
                   {r.lastAt ? (
                     <span className="ml-1 text-ink-400">
                       ·{" "}
-                      {new Date(r.lastAt).toLocaleDateString("en-IN", {
+                      {mk.formatDate(r.lastAt, {
                         day: "numeric",
                         month: "short",
                       })}

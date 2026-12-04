@@ -18,6 +18,7 @@ export default function LoginPage() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const setSession = useAuthStore((s) => s.setSession);
+  const sessionExpired = useAuthStore((s) => s.sessionExpired);
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -69,6 +70,16 @@ export default function LoginPage() {
       </div>
 
       <form className="space-y-4" onSubmit={handleSubmit}>
+        {sessionExpired && !error && (
+          <div
+            role="status"
+            aria-live="polite"
+            className="flex gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3.5 text-sm leading-5 text-amber-800"
+          >
+            <span className="mt-0.5 shrink-0 font-bold">!</span>
+            <span>Session expired, please log in again.</span>
+          </div>
+        )}
         {error && (
           <div
             role="alert"

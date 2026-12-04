@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import { useAuthStore } from "../store/authStore";
 
 /**
@@ -126,13 +127,15 @@ export function formatTime(d, opts, market) {
 /** Hook: reads org.market from authStore. Components use this, then call the bound helpers. */
 export function useMarket() {
   const org = useAuthStore((s) => s.org);
-  const p = getMarketProfile(org?.market, org);
-  return {
-    ...p,
-    formatMoney: (amount, currency) =>
-      formatMoney(amount, currency, org?.market),
-    formatCompactMoney: (value) => formatCompactMoney(value, org?.market),
-    formatDate: (d, opts) => formatDate(d, opts, org?.market),
-    formatTime: (d, opts) => formatTime(d, opts, org?.market),
-  };
+  return useMemo(() => {
+    const p = getMarketProfile(org?.market, org);
+    return {
+      ...p,
+      formatMoney: (amount, currency) =>
+        formatMoney(amount, currency, org?.market),
+      formatCompactMoney: (value) => formatCompactMoney(value, org?.market),
+      formatDate: (d, opts) => formatDate(d, opts, org?.market),
+      formatTime: (d, opts) => formatTime(d, opts, org?.market),
+    };
+  }, [org]);
 }

@@ -49,6 +49,7 @@ export { money };
 
 /** Contacts, bulk messages, AI conversations (+ users, campaigns): used vs limit. Trial = totals for the trial. */
 export function UsageMeters({ org, compact = false }) {
+  const mk = useMarket();
   const usage = org?.usage || {};
   const limits = org?.limits || {};
   const trialing = org?.status === "trialing";
@@ -86,7 +87,7 @@ export function UsageMeters({ org, compact = false }) {
       {!compact && limits.aiRepliesPerContact != null && (
         <p className="text-xs text-ink-500 dark:text-ink-400">
           AI sends up to{" "}
-          {Number(limits.aiRepliesPerContact).toLocaleString("en-IN")} replies
+          {Number(limits.aiRepliesPerContact).toLocaleString(mk.locale)} replies
           per contact.
         </p>
       )}
@@ -344,7 +345,7 @@ export default function BillingPage() {
     plans,
     invoices,
     addons,
-    currency = "INR",
+    currency = mk.currency,
     taxRate = 0,
     activeAddons = [],
     recommendedPlan = null,
@@ -366,6 +367,33 @@ export default function BillingPage() {
   const refresh = async (nextOrg) => {
     if (nextOrg) setOrg(nextOrg);
     await qc.invalidateQueries({ queryKey: ["billing"] });
+  };
+
+  // Paid at Razorpay but the verify call failed: never cancel. Re-check billing 3 times (5 s apart), then ask the customer to contact support.
+  const confirmPaymentLater = async (planName, paymentId) => {
+    toast.info("We are confirming your payment. Please wait a few seconds…");
+    for (let i = 0; i < 3; i++) {
+      await new Promise((r) => setTimeout(r, 5000));
+      try {
+        const r = await billingApi.get();
+        if (r?.data?.org?.status === "active") {
+          await refresh();
+          showDialog({
+            tone: "success",
+            title: "Payment successful 🎉",
+            message: `${planName} plan is now active.\nYour invoice is under "Invoices".`,
+          });
+          return;
+        }
+      } catch {
+        // still offline / server busy: try again
+      }
+    }
+    await refresh();
+    showDialog({
+      title: "We are still confirming your payment",
+      message: `We could not confirm your payment yet. If money was deducted, please do NOT pay again. Your plan is activated as soon as the payment is confirmed.\n\nIf it does not activate soon, contact us from Support & tickets${paymentId ? ` and share this payment ID: ${paymentId}` : ""}.`,
+    });
   };
 
   // Called from the confirm popup's "Pay now": only now is the order / subscription created and Razorpay opened.
@@ -418,9 +446,20 @@ export default function BillingPage() {
         toast.info("Payment cancelled. Nothing was charged.");
         return;
       }
-      const res = isOrder
-        ? await billingApi.verifyOrder(result.resp)
-        : await billingApi.verify(result.resp);
+      let res;
+      try {
+        res = isOrder
+          ? await billingApi.verifyOrder(result.resp)
+          : await billingApi.verify(result.resp);
+      } catch {
+        // Paid at Razorpay but verify failed (network / timeout / 5xx). Do NOT cancel.
+        setConfirming(null);
+        await confirmPaymentLater(
+          co.quote.planName,
+          result.resp?.razorpay_payment_id,
+        );
+        return;
+      }
       setConfirming(null);
       await refresh(res.data.org);
       showDialog({
@@ -429,14 +468,14 @@ export default function BillingPage() {
         message: `${co.quote.planName} plan is now active.\nAmount: ${money(co.quote.firstPayment, co.quote.currency)}${isOrder ? `\nPaid for one ${payCycle === "annual" ? "year" : "month"} — renew from this page before it ends.` : ""}\nYour invoice is under "Invoices".`,
       });
     } catch (err) {
-      if (co)
-        await billingApi
-          .checkoutCancel({
-            orderId: co.orderId,
-            subscriptionId: co.subscriptionId,
-          })
-          .catch(() => {});
-      if (err.paymentFailed) paymentFailedDialog(err);
+      // if (co)
+      //   await billingApi
+      //     .checkoutCancel({
+      //       orderId: co.orderId,
+      //       subscriptionId: co.subscriptionId,
+      //     })
+      //     .catch(() => {});
+      if (err.paymentFailed) paymentFailedDialog(err, mk.isAE);
       else {
         showDialog({
           title: "Payment not completed",
@@ -544,7 +583,7 @@ export default function BillingPage() {
       label,
       limits[k] == null || Number(limits[k]) >= 1e9
         ? "Unlimited"
-        : Number(limits[k]).toLocaleString("en-IN"),
+        : Number(limits[k]).toLocaleString(mk.locale),
     ]);
 
   const usageSection = (
@@ -1110,7 +1149,7 @@ export default function BillingPage() {
                       {inv.description}
                     </td>
                     <td className="py-2 pr-4 font-mono">
-                      {money(inv.amount, inv.currency || "INR")}
+                      {money(inv.amount, inv.currency || mk.currency)}
                     </td>
                     <td className="py-2 pr-4">
                       <span

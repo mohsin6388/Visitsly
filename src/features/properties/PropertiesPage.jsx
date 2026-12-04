@@ -20,10 +20,10 @@ import ImportPropertiesModal from "./ImportPropertiesModal.jsx";
 import PropertySheet from "./PropertySheet.jsx";
 import ProjectsView from "./ProjectsView.jsx";
 import BrochureReviewModal from "./BrochureReviewModal.jsx";
-import { confirmDialog, toast } from '../../components/ui/index.jsx';
+import { confirmDialog, toast } from "../../components/ui/index.jsx";
 import { useFeature } from "../saas/UpgradeCard.jsx";
 import { showUpgrade } from "../../lib/saas.jsx";
-import { uploadErrorMessage } from '../../lib/uploadError.js';
+import { uploadErrorMessage } from "../../lib/uploadError.js";
 
 export default function PropertiesPage() {
   // "Excel mode" (spreadsheet grid) is the default view; cards are still available.
@@ -42,6 +42,48 @@ export default function PropertiesPage() {
 
   const [showImport, setShowImport] = useState(false);
   const canImport = useFeature("inventory");
+  const [exporting, setExporting] = useState(false);
+
+  // Export downloads through the axios client (sends the auth token). Same plan check as Import.
+  const exportProperties = async () => {
+    if (!canImport) {
+      showUpgrade(
+        "Inventory import / export is part of Inventory Management on the Builder Pro plan. Upgrade to bulk-import your inventory.",
+      );
+      return;
+    }
+    setExporting(true);
+    try {
+      const res = await propertyApi.exportFile();
+      const cd = res.headers?.["content-disposition"] || "";
+      const name =
+        /filename="?([^";]+)"?/i.exec(cd)?.[1] ||
+        `properties-${new Date().toISOString().slice(0, 10)}.csv`;
+      const url = URL.createObjectURL(res.data);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = name;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      // With responseType "blob" the error body is a Blob too: read the message out of it.
+      let text = "Could not export properties.";
+      try {
+        const d = err?.response?.data;
+        text =
+          (d instanceof Blob
+            ? JSON.parse(await d.text()).message
+            : d?.message) || text;
+      } catch {
+        /* ignore */
+      }
+      toast.error(text);
+    } finally {
+      setExporting(false);
+    }
+  };
 
   // ==========================================
   // BROCHURE UPLOAD STATE
@@ -65,14 +107,26 @@ export default function PropertiesPage() {
   // ==========================================
 
   const handleBulkDelete = async () => {
-    if (!selected.length || !(await confirmDialog({ title: `Delete ${selected.length} properties?`, message: 'This cannot be undone.', confirmLabel: 'Delete', cancelLabel: 'Cancel', danger: true }))) {
+    if (
+      !selected.length ||
+      !(await confirmDialog({
+        title: `Delete ${selected.length} properties?`,
+        message: "This cannot be undone.",
+        confirmLabel: "Delete",
+        cancelLabel: "Cancel",
+        danger: true,
+      }))
+    ) {
       return;
     }
 
     try {
       await propertyApi.bulkDelete(selected);
     } catch (err) {
-      toast.error(err?.response?.data?.message || "Could not delete the selected properties.");
+      toast.error(
+        err?.response?.data?.message ||
+          "Could not delete the selected properties.",
+      );
       return;
     }
 
@@ -214,7 +268,12 @@ export default function PropertiesPage() {
       setBrochureError(
         error?.response?.status === 413
           ? uploadErrorMessage(error)
-          : (typeof error?.response?.data === "object" && error?.response?.data?.error) || uploadErrorMessage(error, "Failed to upload brochure. Please try again."),
+          : (typeof error?.response?.data === "object" &&
+              error?.response?.data?.error) ||
+              uploadErrorMessage(
+                error,
+                "Failed to upload brochure. Please try again.",
+              ),
       );
     } finally {
       setUploadingBrochure(false);
@@ -233,51 +292,96 @@ export default function PropertiesPage() {
         </h1>
 
         <div className="flex flex-wrap gap-2">
-          <div role="tablist" aria-label="View" className="inline-flex rounded-lg bg-ink-100 p-1 dark:bg-ink-800">
-            {!readOnly && <button type="button" role="tab" aria-selected={view === "sheet"} onClick={() => setView("sheet")} className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold ${view === "sheet" ? "bg-white text-ink-900 shadow-sm dark:bg-ink-700 dark:text-white" : "text-ink-500 dark:text-ink-300"}`}><Table2 size={14} /> Excel mode</button>}
-            <button type="button" role="tab" aria-selected={view === "projects"} onClick={() => setView("projects")} className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold ${view === "projects" ? "bg-white text-ink-900 shadow-sm dark:bg-ink-700 dark:text-white" : "text-ink-500 dark:text-ink-300"}`}><FolderOpen size={14} /> Projects</button>
+          <div
+            role="tablist"
+            aria-label="View"
+            className="inline-flex rounded-lg bg-ink-100 p-1 dark:bg-ink-800"
+          >
+            {!readOnly && (
+              <button
+                type="button"
+                role="tab"
+                aria-selected={view === "sheet"}
+                onClick={() => setView("sheet")}
+                className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold ${view === "sheet" ? "bg-white text-ink-900 shadow-sm dark:bg-ink-700 dark:text-white" : "text-ink-500 dark:text-ink-300"}`}
+              >
+                <Table2 size={14} /> Excel mode
+              </button>
+            )}
+            <button
+              type="button"
+              role="tab"
+              aria-selected={view === "projects"}
+              onClick={() => setView("projects")}
+              className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold ${view === "projects" ? "bg-white text-ink-900 shadow-sm dark:bg-ink-700 dark:text-white" : "text-ink-500 dark:text-ink-300"}`}
+            >
+              <FolderOpen size={14} /> Projects
+            </button>
           </div>
-          {!readOnly && <>
-          <a
-            href={propertyApi.exportUrl()}
-            className="flex items-center gap-2 rounded-lg border border-ink-200 px-3 py-2 text-sm font-medium text-ink-700 hover:bg-ink-100 dark:border-ink-700 dark:text-ink-200 dark:hover:bg-ink-800"
-          >
-            <Download size={16} />
-            Export
-          </a>
+          {!readOnly && (
+            <>
+              <button
+                type="button"
+                onClick={exportProperties}
+                disabled={exporting}
+                title={
+                  canImport
+                    ? undefined
+                    : "Builder Pro feature — upgrade to unlock"
+                }
+                className="flex items-center gap-2 rounded-lg border border-ink-200 px-3 py-2 text-sm font-medium text-ink-700 hover:bg-ink-100 disabled:opacity-60 dark:border-ink-700 dark:text-ink-200 dark:hover:bg-ink-800"
+              >
+                {exporting ? (
+                  <Loader2 size={16} className="animate-spin" />
+                ) : (
+                  <Download size={16} />
+                )}
+                Export
+              </button>
 
-          <button
-            onClick={() => (canImport ? setShowImport(true) : showUpgrade('Inventory import / export is part of Inventory Management on the Builder Pro plan. Upgrade to bulk-import your inventory.'))}
-            title={canImport ? undefined : 'Builder Pro feature — upgrade to unlock'}
-            className="flex items-center gap-2 rounded-lg border border-ink-200 px-3 py-2 text-sm font-medium text-ink-700 hover:bg-ink-100 dark:border-ink-700 dark:text-ink-200 dark:hover:bg-ink-800"
-          >
-            <Upload size={16} />
-            Import CSV
-          </button>
+              <button
+                onClick={() =>
+                  canImport
+                    ? setShowImport(true)
+                    : showUpgrade(
+                        "Inventory import / export is part of Inventory Management on the Builder Pro plan. Upgrade to bulk-import your inventory.",
+                      )
+                }
+                title={
+                  canImport
+                    ? undefined
+                    : "Builder Pro feature — upgrade to unlock"
+                }
+                className="flex items-center gap-2 rounded-lg border border-ink-200 px-3 py-2 text-sm font-medium text-ink-700 hover:bg-ink-100 dark:border-ink-700 dark:text-ink-200 dark:hover:bg-ink-800"
+              >
+                <Upload size={16} />
+                Import CSV
+              </button>
 
-          {/* ==================================
+              {/* ==================================
               NEW BROCHURE BUTTON
           ================================== */}
 
-          <button
-            onClick={openBrochureUpload}
-            className="flex items-center gap-2 rounded-lg border border-brand-200 bg-brand-50 px-3 py-2 text-sm font-medium text-brand-700 hover:bg-brand-100 dark:border-brand-900/40 dark:bg-brand-900/20 dark:text-brand-200"
-          >
-            <FileText size={16} />
-            Add Brochure
-          </button>
+              <button
+                onClick={openBrochureUpload}
+                className="flex items-center gap-2 rounded-lg border border-brand-200 bg-brand-50 px-3 py-2 text-sm font-medium text-brand-700 hover:bg-brand-100 dark:border-brand-900/40 dark:bg-brand-900/20 dark:text-brand-200"
+              >
+                <FileText size={16} />
+                Add Brochure
+              </button>
 
-          <button
-            onClick={() => {
-              setEditingProperty(null);
-              setShowForm(true);
-            }}
-            className="flex items-center gap-2 rounded-lg bg-brand-600 px-3 py-2 text-sm font-medium text-white hover:bg-brand-700"
-          >
-            <Plus size={16} />
-            Add Property
-          </button>
-          </>}
+              <button
+                onClick={() => {
+                  setEditingProperty(null);
+                  setShowForm(true);
+                }}
+                className="flex items-center gap-2 rounded-lg bg-brand-600 px-3 py-2 text-sm font-medium text-white hover:bg-brand-700"
+              >
+                <Plus size={16} />
+                Add Property
+              </button>
+            </>
+          )}
         </div>
       </div>
 
@@ -329,15 +433,24 @@ export default function PropertiesPage() {
           focusSite={focusSite}
           onFocusHandled={() => setFocusSite("")}
           onChanged={refreshSheet}
-          onEdit={(property) => { setEditingProperty(property); setShowForm(true); }}
+          onEdit={(property) => {
+            setEditingProperty(property);
+            setShowForm(true);
+          }}
         />
       ) : (
         <PropertySheet
           search={search}
           city={city}
           refreshKey={sheetKey}
-          onOpenFull={(property) => { setEditingProperty(property); setShowForm(true); }}
-          onAddBrochure={(projectName) => { setFocusSite(projectName); setView("projects"); }}
+          onOpenFull={(property) => {
+            setEditingProperty(property);
+            setShowForm(true);
+          }}
+          onAddBrochure={(projectName) => {
+            setFocusSite(projectName);
+            setView("projects");
+          }}
         />
       )}
 

@@ -92,6 +92,7 @@ export default function PropertyFormModal({ property, onClose, onSaved }) {
   const [saving, setSaving] = useState(false);
   const [uploadingImages, setUploadingImages] = useState(false);
   const [error, setError] = useState("");
+  const [imageUrlError, setImageUrlError] = useState("");
 
   const set = (key) => (e) => {
     const val =
@@ -145,6 +146,23 @@ export default function PropertyFormModal({ property, onClose, onSaved }) {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError("");
+    const badImageUrl = form.imagesText
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean)
+      .find((u) => {
+        try {
+          const proto = new URL(u).protocol;
+          return proto !== "http:" && proto !== "https:";
+        } catch {
+          return true;
+        }
+      });
+    if (badImageUrl) {
+      setImageUrlError(`Invalid image URL: ${badImageUrl}`);
+      return;
+    }
+    setImageUrlError("");
     setSaving(true);
     try {
       const payload = {
@@ -475,7 +493,8 @@ export default function PropertyFormModal({ property, onClose, onSaved }) {
                   ))}
               </div>
             )}
-            <details className="mt-3">
+
+            <details className="mt-3" open={imageUrlError ? true : undefined}>
               <summary className="cursor-pointer text-xs text-ink-500">
                 Or paste image URLs manually
               </summary>
@@ -483,8 +502,16 @@ export default function PropertyFormModal({ property, onClose, onSaved }) {
                 <Field
                   label="Image URLs (comma separated)"
                   value={form.imagesText}
-                  onChange={set("imagesText")}
+                  onChange={(e) => {
+                    setImageUrlError("");
+                    set("imagesText")(e);
+                  }}
                 />
+                {imageUrlError && (
+                  <p className="mt-1 text-xs text-red-600 dark:text-red-400">
+                    {imageUrlError}
+                  </p>
+                )}
               </div>
             </details>
           </div>

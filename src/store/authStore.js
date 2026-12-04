@@ -1,4 +1,4 @@
-import { create } from 'zustand';
+import { create } from "zustand";
 
 /**
  * Access token lives only in memory (never localStorage) to reduce XSS blast radius.
@@ -17,8 +17,17 @@ export const useAuthStore = create((set) => ({
   isAuthReady: false,
   // Visitsly support session (opened from the separate admin panel): no refresh token.
   support: null,
+  // true when the session ended on its own (refresh failed). Login page shows a message.
+  sessionExpired: false,
 
-  setSession: (user, accessToken, org) => set((state) => ({ user, accessToken, isAuthReady: true, org: org === undefined ? state.org : org })),
+  setSession: (user, accessToken, org) =>
+    set((state) => ({
+      user,
+      accessToken,
+      isAuthReady: true,
+      sessionExpired: false,
+      org: org === undefined ? state.org : org,
+    })),
 
   setAccessToken: (accessToken) => set({ accessToken }),
 
@@ -28,7 +37,26 @@ export const useAuthStore = create((set) => ({
 
   startSupport: (orgName) => set({ support: { orgName } }),
 
-  clearSession: () => set({ user: null, org: null, accessToken: null, isAuthReady: true, support: null }),
+  clearSession: () =>
+    set({
+      user: null,
+      org: null,
+      accessToken: null,
+      isAuthReady: true,
+      support: null,
+      sessionExpired: false,
+    }),
+
+  // Same as clearSession, but flags that the user did not log out themselves.
+  expireSession: () =>
+    set({
+      user: null,
+      org: null,
+      accessToken: null,
+      isAuthReady: true,
+      support: null,
+      sessionExpired: true,
+    }),
 
   markAuthReady: () => set({ isAuthReady: true }),
 }));
@@ -37,9 +65,9 @@ export const useAuthStore = create((set) => ({
 export function useOrgRole() {
   const user = useAuthStore((s) => s.user);
   const support = useAuthStore((s) => s.support);
-  if (support) return 'owner';
-  const role = user?.orgRole || 'owner';
-  return role === 'owner' ? 'owner' : 'agent';
+  if (support) return "owner";
+  const role = user?.orgRole || "agent";
+  return role === "owner" ? "owner" : "agent";
 }
 
 /**
@@ -53,12 +81,14 @@ export function useCan() {
   const user = useAuthStore((s) => s.user);
   const role = useOrgRole();
   const perms = user?.permissions || {};
-  const can = (...keys) => role === 'owner' || keys.every((k) => perms[k] === true);
-  can.any = (...keys) => role === 'owner' || keys.some((k) => perms[k] === true);
+  const can = (...keys) =>
+    role === "owner" || keys.every((k) => perms[k] === true);
+  can.any = (...keys) =>
+    role === "owner" || keys.some((k) => perms[k] === true);
   can.role = role;
   return can;
 }
 
 /** Plans with team logins (Starter and Trial are owner-only). */
-export const TEAM_PLANS = ['growth', 'builder', 'enterprise'];
+export const TEAM_PLANS = ["growth", "builder", "enterprise"];
 export const teamAvailable = (org) => TEAM_PLANS.includes(org?.plan);

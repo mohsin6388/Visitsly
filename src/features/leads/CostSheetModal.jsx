@@ -68,6 +68,8 @@ export default function CostSheetModal({ lead, onClose }) {
   };
   const chosenProp = propList.find((x) => String(x._id) === propertyId);
   const chosenPermit = chosenProp ? permitStatus(chosenProp) : null;
+  const permitBlocked =
+    chosenPermit === "missing" || chosenPermit === "expired";
   const pickProperty = (e) => {
     const id = e.target.value;
     setPropertyId(id);
@@ -195,14 +197,25 @@ export default function CostSheetModal({ lead, onClose }) {
 
   const footer = saved ? (
     <>
-      <a
-        href={saved.pdfUrl}
-        target="_blank"
-        rel="noreferrer"
-        className="btn-secondary flex items-center gap-2"
-      >
-        <FileText size={15} /> Open PDF
-      </a>
+      {permitBlocked ? (
+        <button
+          type="button"
+          disabled
+          title={`This property's permit is ${chosenPermit}. Add or renew the permit to open the PDF.`}
+          className="btn-secondary flex cursor-not-allowed items-center gap-2 opacity-60"
+        >
+          <FileText size={15} /> Open PDF
+        </button>
+      ) : (
+        <a
+          href={saved.pdfUrl}
+          target="_blank"
+          rel="noreferrer"
+          className="btn-secondary flex items-center gap-2"
+        >
+          <FileText size={15} /> Open PDF
+        </a>
+      )}
       <button type="button" onClick={onClose} className="btn-primary">
         Done
       </button>
@@ -237,7 +250,10 @@ export default function CostSheetModal({ lead, onClose }) {
           role="status"
           className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-200"
         >
-          Cost sheet <b>{saved.number}</b> created. PDF link ready.
+          Cost sheet <b>{saved.number}</b> created.{" "}
+          {permitBlocked
+            ? `PDF is locked because this property's permit is ${chosenPermit}. Add or renew the permit, then open the PDF.`
+            : "PDF link ready."}
         </div>
       ) : (
         <div className="space-y-5">

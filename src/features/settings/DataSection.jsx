@@ -98,11 +98,11 @@ export default function DataSection() {
         navigate("/login", { replace: true });
         return;
       }
-      setResult({
-        text: res.message,
-        purgeAt: res.data?.purgeAt || null,
-      });
-      setConfirmOpen(false);
+      // setResult({
+      //   text: res.message,
+      //   purgeAt: res.data?.purgeAt || null,
+      // });
+      // setConfirmOpen(false);
     } catch (err) {
       setModalError(
         err?.response?.data?.message || "Could not send the request.",
