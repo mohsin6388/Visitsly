@@ -443,7 +443,11 @@ export default function BillingPage() {
             subscriptionId: co.subscriptionId,
           })
           .catch(() => {});
-        toast.info("Payment cancelled. Nothing was charged.");
+        toast.info(
+          result.reason === "not_attempted"
+            ? "Payment cancelled. Nothing was charged."
+            : "If money was deducted, your plan will activate automatically within a few minutes. If it does not, contact Support.",
+        );
         return;
       }
       let res;
