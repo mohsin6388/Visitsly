@@ -582,6 +582,8 @@ import { propertyApi } from "../../api/propertyApi.js";
 import { uploadApi } from "../../api/uploadApi.js";
 import { uploadErrorMessage } from "../../lib/uploadError.js";
 import { useMarket } from "../../lib/market.js";
+import { orgApi } from "../../api/saasApi.js";
+import { useOrgRole } from "../../store/authStore.js";
 
 /* ------------------------------------------------------------------ */
 /* Constants                                                           */
@@ -743,6 +745,16 @@ const isHttpUrl = (u) => {
 export default function PropertyFormModal({ property, onClose, onSaved }) {
   const mk = useMarket();
   const isEdit = Boolean(property);
+  const isOwner = useOrgRole() === "owner";
+  // Team members the owner can hand this property's enquiries to.
+  const [team, setTeam] = useState([]);
+  useEffect(() => {
+    if (!isOwner) return;
+    orgApi
+      .team()
+      .then((r) => setTeam((r.data.items || []).filter((m) => m.isActive)))
+      .catch(() => {});
+  }, [isOwner]);
 
   const [step, setStep] = useState(1);
   const [errors, setErrors] = useState({});
@@ -780,6 +792,7 @@ export default function PropertyFormModal({ property, onClose, onSaved }) {
     nearbyHospital: property?.nearbyHospital || "",
     mapsLink: property?.mapsLink || "",
     isActive: property?.isActive ?? true,
+    assignedTo: property?.assignedTo ? String(property.assignedTo) : "",
     budgetMin: property?.budgetMin ?? "",
     budgetMax: property?.budgetMax ?? "",
     amenitiesText: (property?.amenities || []).join(", "),
@@ -1047,6 +1060,7 @@ export default function PropertyFormModal({ property, onClose, onSaved }) {
         description: form.description,
         images: imageList,
         isActive: form.isActive,
+        ...(isOwner ? { assignedTo: form.assignedTo || null } : {}),
         floorRise: buildCharge(floorRise, false),
         viewPlc: buildCharge(viewPlc, true),
         ...(cleanTowers.length
@@ -1290,6 +1304,32 @@ export default function PropertyFormModal({ property, onClose, onSaved }) {
                 onChange={set("mapsLink")}
                 error={errors.mapsLink}
               />
+
+              {isOwner && team.length > 0 && (
+                <div className="rounded-xl border border-ink-100 px-4 py-3 dark:border-ink-800">
+                  <label className="block text-sm font-medium text-ink-800 dark:text-ink-100">
+                    Assigned to
+                    <select
+                      className="input-field mt-1.5"
+                      value={form.assignedTo}
+                      onChange={(e) =>
+                        setForm((f) => ({ ...f, assignedTo: e.target.value }))
+                      }
+                    >
+                      <option value="">— Nobody (normal routing) —</option>
+                      {team.map((m) => (
+                        <option key={m.id} value={m.id}>
+                          {m.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <p className="mt-1 text-xs text-ink-400">
+                    New enquiries for this property go to this team member. You
+                    (owner) still see everything.
+                  </p>
+                </div>
+              )}
 
               <div className="flex items-center justify-between rounded-xl border border-ink-100 px-4 py-3 dark:border-ink-800">
                 <div>

@@ -383,6 +383,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Car, ChevronDown, Home, MapPin, Pencil, Trash2 } from "lucide-react";
 import { propertyApi } from "../../api/propertyApi.js";
+import { orgApi } from "../../api/saasApi.js";
 import { siteKey } from "../../api/siteApi.js";
 import { confirmDialog, toast } from "../../components/ui/index.jsx";
 import SiteBrochures from "./SiteBrochures.jsx";
@@ -462,7 +463,17 @@ export default function ProjectsView({
   const [units, setUnits] = useState([]);
   const [error, setError] = useState("");
   const [open, setOpen] = useState({});
+  const [team, setTeam] = useState([]);
   const mk = useMarket();
+
+  // Owner only: team members a project can be assigned to.
+  useEffect(() => {
+    if (readOnly) return;
+    orgApi
+      .team()
+      .then((r) => setTeam((r.data.items || []).filter((m) => m.isActive)))
+      .catch(() => {});
+  }, [readOnly]);
 
   const loadUnits = useCallback(async () => {
     setError("");
@@ -543,6 +554,32 @@ export default function ProjectsView({
     }
   };
 
+  // Assign every unit of a project to one team member (or nobody).
+  const assignProject = async (list, memberId) => {
+    const ids = list.map((u) => u._id);
+    try {
+      await Promise.all(
+        ids.map((id) =>
+          propertyApi.update(id, { assignedTo: memberId || null }),
+        ),
+      );
+      setUnits((prev) =>
+        prev.map((u) =>
+          ids.includes(u._id) ? { ...u, assignedTo: memberId || null } : u,
+        ),
+      );
+      toast.success(
+        memberId
+          ? "Project assigned. New enquiries go to this member."
+          : "Assignment removed.",
+      );
+    } catch (err) {
+      toast.error(
+        err?.response?.data?.message || "Could not assign the project.",
+      );
+    }
+  };
+
   const renderExtras = (site) => {
     const list = byProject.get(siteKey(site.name)) || [];
     if (!list.length)
@@ -586,6 +623,7 @@ export default function ProjectsView({
       ? uniq(list.flatMap((u) => u.images || [])).slice(0, 6)
       : [];
     const inactive = list.every((u) => u.isActive === false);
+    const assignedIds = uniq(list.map((u) => u.assignedTo));
     const isOpen = Boolean(open[site.nameKey || siteKey(site.name)]);
     const toggleOpen = () =>
       setOpen((o) => ({ ...o, [site.nameKey || siteKey(site.name)]: !isOpen }));
@@ -627,6 +665,34 @@ export default function ProjectsView({
             <span className="inline-flex items-center gap-1 rounded-full bg-ink-100 px-2 py-0.5 text-ink-600 dark:bg-ink-800 dark:text-ink-300">
               <Car size={10} /> Parking
             </span>
+          )}
+          {!readOnly && team.length > 0 && (
+            <label className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2 py-0.5 font-medium text-emerald-800 dark:bg-emerald-900/20 dark:text-emerald-200">
+              Assigned to
+              <select
+                className="rounded bg-transparent text-[11px] font-semibold outline-none"
+                value={
+                  assignedIds.length === 1
+                    ? assignedIds[0]
+                    : assignedIds.length > 1
+                      ? "__mixed"
+                      : ""
+                }
+                onChange={(e) => assignProject(list, e.target.value)}
+              >
+                <option value="">Nobody</option>
+                {assignedIds.length > 1 && (
+                  <option value="__mixed" disabled>
+                    Mixed (pick to set all)
+                  </option>
+                )}
+                {team.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.name}
+                  </option>
+                ))}
+              </select>
+            </label>
           )}
         </div>
 
