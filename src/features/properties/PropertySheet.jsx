@@ -790,6 +790,8 @@ import { uploadApi } from "../../api/uploadApi.js";
 import { confirmDialog } from "../../components/ui/index.jsx";
 import { uploadErrorMessage } from "../../lib/uploadError.js";
 import { useMarket } from "../../lib/market.js";
+import { orgApi } from "../../api/saasApi.js";
+import { useOrgRole } from "../../store/authStore.js";
 
 /**
  * Properties in "Excel mode": a spreadsheet grid where every cell is edited
@@ -861,6 +863,14 @@ const columnsFor = (isAE) =>
           : c,
   );
 
+// Owner only: which team member gets enquiries for this property (dropdown of the team).
+const TEAM_COLUMN = {
+  key: "assignedTo",
+  label: "Assigned to",
+  width: "min-w-[170px]",
+  team: true,
+};
+
 const STATUS_TONE = {
   available:
     "bg-green-50 text-green-700 dark:bg-green-900/20 dark:text-green-300",
@@ -872,12 +882,14 @@ const letter = (index) => String.fromCharCode(65 + index);
 
 function toInput(property, column) {
   const value = property[column.key];
+  if (column.team) return value ? String(value) : "";
   if (column.key === "availability") return value || "available";
   return value == null ? "" : String(value);
 }
 
 function toValue(column, raw) {
   const text = String(raw ?? "").trim();
+  if (column.team) return text || null;
   if (!column.number) return text;
   if (!text) return null;
   // Accept "48,00,000", "48 lakh", "1.2 cr"
@@ -1057,7 +1069,19 @@ export default function PropertySheet({
   onAddBrochure,
 }) {
   const mk = useMarket();
-  const COLS = columnsFor(mk.isAE);
+  const isOwner = useOrgRole() === "owner";
+  const [team, setTeam] = useState([]);
+  useEffect(() => {
+    if (!isOwner) return;
+    orgApi
+      .team()
+      .then((r) => setTeam((r.data.items || []).filter((m) => m.isActive)))
+      .catch(() => {});
+  }, [isOwner]);
+  const COLS =
+    isOwner && team.length > 0
+      ? [...columnsFor(mk.isAE), TEAM_COLUMN]
+      : columnsFor(mk.isAE);
   const [siteBrochures, setSiteBrochures] = useState({}); // site key -> newest brochure
   const [rows, setRows] = useState([]);
   const [page, setPage] = useState(1);
@@ -1380,7 +1404,32 @@ export default function PropertySheet({
                         key={column.key}
                         className="border border-ink-200 p-0 dark:border-ink-700"
                       >
-                        {column.select ? (
+                        {column.team ? (
+                          <select
+                            aria-label={label}
+                            value={toInput(property, column)}
+                            onChange={(e) =>
+                              saveCell(property, column, e.target.value)
+                            }
+                            className={`${cellClass(property, column)} cursor-pointer font-semibold`}
+                          >
+                            <option value="">— Nobody —</option>
+                            {team.map((m) => (
+                              <option key={m.id} value={m.id}>
+                                {m.name}
+                              </option>
+                            ))}
+                            {property.assignedTo &&
+                              !team.some(
+                                (m) =>
+                                  String(m.id) === String(property.assignedTo),
+                              ) && (
+                                <option value={String(property.assignedTo)}>
+                                  Former member
+                                </option>
+                              )}
+                          </select>
+                        ) : column.select ? (
                           <select
                             aria-label={label}
                             value={toInput(property, column)}

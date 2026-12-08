@@ -381,7 +381,15 @@
 // }
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Car, ChevronDown, Home, MapPin, Pencil, Trash2 } from "lucide-react";
+import {
+  Car,
+  ChevronDown,
+  Home,
+  MapPin,
+  Pencil,
+  Trash2,
+  UserCheck,
+} from "lucide-react";
 import { propertyApi } from "../../api/propertyApi.js";
 import { orgApi } from "../../api/saasApi.js";
 import { siteKey } from "../../api/siteApi.js";
@@ -624,6 +632,8 @@ export default function ProjectsView({
       : [];
     const inactive = list.every((u) => u.isActive === false);
     const assignedIds = uniq(list.map((u) => u.assignedTo));
+    const amKey = `am-${site.nameKey || siteKey(site.name)}`;
+    const amOpen = Boolean(open[amKey]);
     const isOpen = Boolean(open[site.nameKey || siteKey(site.name)]);
     const toggleOpen = () =>
       setOpen((o) => ({ ...o, [site.nameKey || siteKey(site.name)]: !isOpen }));
@@ -666,59 +676,97 @@ export default function ProjectsView({
               <Car size={10} /> Parking
             </span>
           )}
-          {!readOnly && team.length > 0 && (
-            <label className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2 py-0.5 font-medium text-emerald-800 dark:bg-emerald-900/20 dark:text-emerald-200">
-              Assigned to
-              <select
-                className="rounded bg-transparent text-[11px] font-semibold outline-none"
-                value={
-                  assignedIds.length === 1
-                    ? assignedIds[0]
-                    : assignedIds.length > 1
-                      ? "__mixed"
-                      : ""
-                }
-                onChange={(e) => assignProject(list, e.target.value)}
-              >
-                <option value="">Nobody</option>
-                {assignedIds.length > 1 && (
-                  <option value="__mixed" disabled>
-                    Mixed (pick to set all)
-                  </option>
-                )}
-                {team.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
         </div>
 
-        <dl className="grid grid-cols-2 gap-x-4 gap-y-2.5">
-          <Detail label="Builder">{first(list, "builderName")}</Detail>
-          <Detail label="Price">{price || "Not set"}</Detail>
-          <Detail label="Size">{size}</Detail>
-          <Detail label={mk.isAE ? "Trakheesi" : "RERA"}>
-            {mk.isAE ? uniq(list.map((u) => u.permitNumber)).join(", ") : rera}
-          </Detail>
-          <Detail label="Nearby metro">{metro}</Detail>
-          <Detail label="Nearby school">{school}</Detail>
-          <Detail label="Nearby hospital">{hospital}</Detail>
-          <Detail label="Map">
-            {maps && (
-              <a
-                href={maps}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-1 text-brand-600 hover:underline"
-              >
-                <MapPin size={11} /> Open map
-              </a>
-            )}
-          </Detail>
-        </dl>
+        {!readOnly && team.length > 0 && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50/70 px-3.5 py-2.5 dark:border-emerald-900/40 dark:bg-emerald-900/10">
+            <div className="flex items-center gap-2.5">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-white">
+                <UserCheck size={15} />
+              </span>
+              <div>
+                <p className="text-[10px] font-bold uppercase tracking-wide text-emerald-700 dark:text-emerald-300">
+                  Assigned to
+                </p>
+                <p className="text-xs text-ink-500 dark:text-ink-400">
+                  New enquiries for this project go to this member.
+                </p>
+              </div>
+            </div>
+            <select
+              aria-label={`Assign ${site.name} to a team member`}
+              className="input-field !w-auto min-w-[150px] !py-1.5 text-sm font-semibold"
+              value={
+                assignedIds.length === 1
+                  ? assignedIds[0]
+                  : assignedIds.length > 1
+                    ? "__mixed"
+                    : ""
+              }
+              onChange={(e) => assignProject(list, e.target.value)}
+            >
+              <option value="">Nobody</option>
+              {assignedIds.length > 1 && (
+                <option value="__mixed" disabled>
+                  Mixed (pick to set all)
+                </option>
+              )}
+              {team.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+        <section className="rounded-xl border border-ink-100 p-3 dark:border-ink-800">
+          <h4 className="mb-2 text-[11px] font-bold uppercase tracking-wide text-ink-500 dark:text-ink-400">
+            Project details
+          </h4>
+          <dl className="grid grid-cols-2 gap-x-4 gap-y-3">
+            <Detail label="Builder">{first(list, "builderName")}</Detail>
+            <Detail label="Price">{price || "Not set"}</Detail>
+            <Detail label="Size">{size}</Detail>
+            <Detail label={mk.isAE ? "Trakheesi" : "RERA"}>
+              {mk.isAE
+                ? uniq(list.map((u) => u.permitNumber)).join(", ")
+                : rera}
+            </Detail>
+          </dl>
+          {(metro || school || hospital || maps) && (
+            <div className="mt-3 border-t border-ink-100 pt-3 dark:border-ink-800">
+              <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-wide text-ink-400">
+                Nearby
+              </p>
+              <dl className="space-y-1.5 text-xs">
+                {[
+                  ["Metro", metro],
+                  ["School", school],
+                  ["Hospital", hospital],
+                ]
+                  .filter(([, v]) => v)
+                  .map(([k, v]) => (
+                    <div key={k} className="flex gap-2">
+                      <dt className="w-16 shrink-0 text-ink-400">{k}</dt>
+                      <dd className="min-w-0 flex-1 break-words text-ink-800 dark:text-ink-100">
+                        {v}
+                      </dd>
+                    </div>
+                  ))}
+              </dl>
+              {maps && (
+                <a
+                  href={maps}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-brand-600 hover:underline"
+                >
+                  <MapPin size={12} /> Open map
+                </a>
+              )}
+            </div>
+          )}
+        </section>
         {(floorRiseText || viewPlcText) && (
           <dl className="grid grid-cols-2 gap-x-4 gap-y-2.5 rounded-lg bg-amber-50 px-3 py-2 dark:bg-amber-900/10">
             <Detail label="Floor rise">{floorRiseText}</Detail>
@@ -784,20 +832,29 @@ export default function ProjectsView({
           </div>
         )}
         {amenities.length > 0 && (
-          <div className="flex flex-wrap gap-1">
-            {amenities.slice(0, 12).map((a) => (
-              <span
-                key={a}
-                className="rounded-full bg-ink-100 px-2 py-0.5 text-[11px] text-ink-600 dark:bg-ink-800 dark:text-ink-300"
-              >
-                {a}
-              </span>
-            ))}
-            {amenities.length > 12 && (
-              <span className="px-1 text-[11px] text-ink-400">
-                +{amenities.length - 12} more
-              </span>
-            )}
+          <div>
+            <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-wide text-ink-400">
+              Amenities ({amenities.length})
+            </p>
+            <div className="flex flex-wrap gap-1">
+              {(amOpen ? amenities : amenities.slice(0, 8)).map((a) => (
+                <span
+                  key={a}
+                  className="rounded-full bg-ink-100 px-2 py-0.5 text-[11px] text-ink-600 dark:bg-ink-800 dark:text-ink-300"
+                >
+                  {a}
+                </span>
+              ))}
+              {amenities.length > 8 && (
+                <button
+                  type="button"
+                  onClick={() => setOpen((o) => ({ ...o, [amKey]: !amOpen }))}
+                  className="px-1 text-[11px] font-medium text-brand-600 hover:underline"
+                >
+                  {amOpen ? "Show less" : `+${amenities.length - 8} more`}
+                </button>
+              )}
+            </div>
           </div>
         )}
         {first(list, "description") && (

@@ -310,6 +310,19 @@ function OutreachBadge({ stats }) {
 
 export default function DashboardLayout() {
   const { data: outreach } = useOutreachSummaryLive();
+  // The app scrolls inside <main> only. Lock the browser page itself so it can never scroll
+  // (that was the extra blank space + second scrollbar below the app).
+  useEffect(() => {
+    const html = document.documentElement;
+    const prevHtml = html.style.overflow;
+    const prevBody = document.body.style.overflow;
+    html.style.overflow = "hidden";
+    document.body.style.overflow = "hidden";
+    return () => {
+      html.style.overflow = prevHtml;
+      document.body.style.overflow = prevBody;
+    };
+  }, []);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [expanded, setExpanded] = useState(() => {
@@ -683,7 +696,7 @@ export default function DashboardLayout() {
   );
 
   return (
-    <div className="flex h-screen overflow-hidden bg-[#F5F7FB] dark:bg-ink-950">
+    <div className="fixed inset-0 flex overflow-hidden bg-[#F5F7FB] dark:bg-ink-950">
       <aside
         className={`relative hidden flex-shrink-0 overflow-hidden bg-[#0B1220] transition-[width] duration-200 lg:block ${sidebarCollapsed ? "w-[76px]" : "w-[264px]"}`}
       >
