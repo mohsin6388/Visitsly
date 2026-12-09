@@ -3,17 +3,23 @@ import {
   AlertTriangle,
   Building2,
   CheckCircle2,
+  ChevronDown,
   ExternalLink,
   FileText,
   ImagePlus,
+  Link2,
   Loader2,
   MapPin,
+  Play,
   Plus,
+  Sparkles,
   Trash2,
   UploadCloud,
+  Video,
   X,
 } from "lucide-react";
-import { siteApi, siteKey } from "../../api/siteApi.js";
+import { siteApi, siteKey, MAX_VIDEO_MB } from "../../api/siteApi.js";
+import { confirmDialog } from "../../components/ui/index.jsx";
 import UpgradeCard, { useFeature } from "../saas/UpgradeCard.jsx";
 import { showUpgrade } from "../../lib/saas.jsx";
 import { uploadErrorMessage } from "../../lib/uploadError.js";
@@ -33,6 +39,7 @@ export default function SiteBrochures({
   renderExtras,
   siteFilter,
   emptyText,
+  onExtractBrochure,
 }) {
   const multiProjectAllowed = useFeature("multiProjectBot");
   const [sites, setSites] = useState([]);
@@ -43,6 +50,8 @@ export default function SiteBrochures({
   const [addOpen, setAddOpen] = useState(false);
   const [newSite, setNewSite] = useState({ name: "", city: "", location: "" });
   const [labels, setLabels] = useState({});
+  const [expanded, setExpanded] = useState({}); // key -> full details open
+  const [linkDraft, setLinkDraft] = useState({}); // key -> video link being typed (undefined = closed)
   const cardRefs = useRef({});
 
   const load = useCallback(async () => {
@@ -145,6 +154,148 @@ export default function SiteBrochures({
       await load();
     } catch (err) {
       setError(err?.response?.data?.message || "Could not remove photo.");
+    } finally {
+      setBusyKey("");
+    }
+  };
+
+  const toggleExpanded = (key) =>
+    setExpanded((prev) => ({ ...prev, [key]: !prev[key] }));
+
+  const addVideoFile = async (site, file) => {
+    const key = siteKey(site.name);
+    if (!file) return;
+    if (
+      !/\.(mp4|3gp)$/i.test(file.name) &&
+      !/^video\/(mp4|3gpp)$/i.test(file.type)
+    ) {
+      setError(
+        "Video must be an MP4 (or 3GP) file, the formats WhatsApp can send.",
+      );
+      return;
+    }
+    if (file.size > MAX_VIDEO_MB * 1024 * 1024) {
+      setError(
+        `Video must be ${MAX_VIDEO_MB} MB or smaller (WhatsApp limit). This one is ${(file.size / 1024 / 1024).toFixed(1)} MB.`,
+      );
+      return;
+    }
+    setBusyKey(key);
+    setError("");
+    setNotice("");
+    try {
+      const res = await siteApi.uploadVideo({
+        siteName: site.name,
+        city: site.city,
+        location: site.location,
+        video: file,
+      });
+      setNotice(res.message || "Video saved.");
+      await load();
+      onChanged?.();
+    } catch (err) {
+      setError(
+        uploadErrorMessage(
+          err,
+          "Video upload failed. Check the file and your connection.",
+        ),
+      );
+    } finally {
+      setBusyKey("");
+    }
+  };
+
+  const addVideoLink = async (site) => {
+    const key = siteKey(site.name);
+    const url = String(linkDraft[key] || "").trim();
+    if (!/^https?:\/\//i.test(url)) {
+      setError("Paste a video link starting with https://");
+      return;
+    }
+    setBusyKey(key);
+    setError("");
+    setNotice("");
+    try {
+      const res = await siteApi.uploadVideo({
+        siteName: site.name,
+        city: site.city,
+        location: site.location,
+        url,
+      });
+      setNotice(res.message || "Video link saved.");
+      setLinkDraft((prev) => {
+        const next = { ...prev };
+        delete next[key];
+        return next;
+      });
+      await load();
+      onChanged?.();
+    } catch (err) {
+      setError(
+        err?.response?.data?.message || "Could not save the video link.",
+      );
+    } finally {
+      setBusyKey("");
+    }
+  };
+
+  const removeVideo = async (site, video) => {
+    if (
+      !(await confirmDialog({
+        title: "Remove this video?",
+        message: "It will be removed from this project.",
+        confirmLabel: "Remove",
+        danger: true,
+      }))
+    )
+      return;
+    setBusyKey(siteKey(site.name));
+    setError("");
+    try {
+      await siteApi.removeVideo(site._id, video._id);
+      await load();
+    } catch (err) {
+      setError(err?.response?.data?.message || "Could not remove video.");
+    } finally {
+      setBusyKey("");
+    }
+  };
+
+  // Delete the whole project: its card, brochures, photos, videos and all unit rows in the sheet.
+  const deleteProject = async (site) => {
+    const ok = await confirmDialog({
+      title: `Delete "${site.name}"?`,
+      message: `This permanently deletes the project with its ${site.units || 0} unit row(s), brochures, photos and videos. This cannot be undone.`,
+      confirmLabel: "Delete project",
+      danger: true,
+    });
+    if (!ok) return;
+    setBusyKey(siteKey(site.name));
+    setError("");
+    setNotice("");
+    try {
+      await siteApi.deleteProject(site.name);
+      setNotice(`"${site.name}" deleted.`);
+      await load();
+      onChanged?.();
+    } catch (err) {
+      setError(err?.response?.data?.message || "Could not delete the project.");
+    } finally {
+      setBusyKey("");
+    }
+  };
+
+  // AI reads the PDF, the owner reviews the details, and the project row in the sheet is filled / updated.
+  const extractFromBrochure = async (site, file) => {
+    if (!file || !onExtractBrochure) return;
+    const key = siteKey(site.name);
+    setBusyKey(key);
+    setError("");
+    setNotice("");
+    try {
+      await onExtractBrochure(site, file);
+    } catch (err) {
+      setError(err?.message || "Could not read this brochure.");
     } finally {
       setBusyKey("");
     }
@@ -361,6 +512,18 @@ export default function SiteBrochures({
             const key = siteKey(site.name);
             const busy = busyKey === key;
             const brochures = [...(site.brochures || [])].reverse();
+            const videos = site.videos || [];
+            const isOpen = Boolean(expanded[key]);
+            const extras = renderExtras?.(site);
+            const summary =
+              extras && !extras.$$typeof && "summary" in extras
+                ? extras.summary
+                : extras;
+            const details =
+              extras && !extras.$$typeof && "summary" in extras
+                ? extras.details
+                : null;
+            const linkOpen = linkDraft[key] !== undefined;
             return (
               <article
                 key={key}
@@ -386,129 +549,36 @@ export default function SiteBrochures({
                       </p>
                     </div>
                   </div>
-                  <span className="shrink-0 text-right text-xs text-ink-500 dark:text-ink-400">
-                    <b className="block font-display text-lg text-ink-900 dark:text-white">
-                      {site.units}
-                    </b>
-                    units · {site.available} available
-                  </span>
+                  <div className="flex shrink-0 items-start gap-2">
+                    <span className="text-right text-xs text-ink-500 dark:text-ink-400">
+                      <b className="block font-display text-lg text-ink-900 dark:text-white">
+                        {site.units}
+                      </b>
+                      units · {site.available} available
+                    </span>
+                    {!readOnly && (
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => deleteProject(site)}
+                        className="rounded-lg p-1.5 text-ink-400 hover:bg-red-50 hover:text-red-600 disabled:opacity-50"
+                        title="Delete project"
+                        aria-label={`Delete project ${site.name}`}
+                      >
+                        <Trash2 size={16} />
+                      </button>
+                    )}
+                  </div>
                 </div>
 
-                {renderExtras?.(site)}
-
-                <section className="mt-4 rounded-xl border border-ink-100 p-3 dark:border-ink-800">
-                  <div className="mb-2 flex items-center justify-between gap-2">
-                    <h4 className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-ink-500 dark:text-ink-400">
-                      <FileText size={13} /> Brochure
-                    </h4>
-                    {brochures.length > 1 && (
-                      <span className="text-[11px] text-ink-400">
-                        {brochures.length} versions
-                      </span>
-                    )}
-                  </div>
-                  <div className="space-y-2">
-                    {brochures.length === 0 && !site.legacyBrochure && (
-                      <div className="flex items-start gap-2 rounded-lg border border-dashed border-amber-300 bg-amber-50 px-3 py-2.5 text-xs text-amber-800 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200">
-                        <AlertTriangle size={14} className="mt-0.5 shrink-0" />
-                        <span>
-                          <b>No brochure uploaded.</b> If a customer asks, the
-                          AI cannot send one.
-                        </span>
-                      </div>
-                    )}
-                    {brochures.map((brochure, i) => (
-                      <div
-                        key={brochure._id}
-                        className={`flex flex-wrap items-center gap-3 rounded-lg px-3 py-2.5 ${i === 0 ? "border border-emerald-200 bg-emerald-50/60 dark:border-emerald-900/40 dark:bg-emerald-900/10" : "bg-ink-50 dark:bg-ink-800/60"}`}
-                      >
-                        <FileText size={20} className="shrink-0 text-red-600" />
-                        <div className="min-w-0 flex-1">
-                          <a
-                            href={brochure.url}
-                            target="_blank"
-                            rel="noreferrer"
-                            title={brochure.label || brochure.name}
-                            className="block truncate text-sm font-semibold text-ink-800 hover:underline dark:text-ink-100"
-                          >
-                            {brochure.label || brochure.name}
-                          </a>
-                          <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-ink-500 dark:text-ink-400">
-                            <span>
-                              Uploaded{" "}
-                              {new Date(brochure.uploadedAt).toLocaleDateString(
-                                "en-IN",
-                                {
-                                  day: "2-digit",
-                                  month: "short",
-                                  year: "numeric",
-                                },
-                              )}
-                            </span>
-                            {i === 0 ? (
-                              <span className="rounded-full bg-emerald-600 px-2 py-0.5 text-[10px] font-bold text-white">
-                                Latest · AI sends this
-                              </span>
-                            ) : (
-                              <span className="text-ink-400">
-                                Older version
-                              </span>
-                            )}
-                          </p>
-                        </div>
-                        <div className="flex shrink-0 items-center gap-1.5">
-                          <a
-                            href={brochure.url}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="btn-secondary inline-flex items-center gap-1 !px-2.5 !py-1 text-xs"
-                            aria-label={`Open ${brochure.name}`}
-                          >
-                            <ExternalLink size={12} /> Open
-                          </a>
-                          {!readOnly && site._id && (
-                            <button
-                              type="button"
-                              disabled={busy}
-                              onClick={() => removeBrochure(site, brochure)}
-                              className="rounded-lg p-1.5 text-ink-400 hover:bg-red-50 hover:text-red-600"
-                              aria-label={`Remove ${brochure.name}`}
-                            >
-                              <Trash2 size={15} />
-                            </button>
-                          )}
-                        </div>
-                      </div>
-                    ))}
-                    {!brochures.length && site.legacyBrochure && (
-                      <div className="flex items-center gap-3 rounded-lg bg-ink-50 px-3 py-2.5 dark:bg-ink-800/60">
-                        <FileText size={20} className="shrink-0 text-red-600" />
-                        <a
-                          href={site.legacyBrochure.url}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="min-w-0 flex-1 truncate text-sm font-semibold text-ink-800 hover:underline dark:text-ink-100"
-                        >
-                          {site.legacyBrochure.name}
-                        </a>
-                        <span className="shrink-0 text-[11px] text-ink-400">
-                          Saved on a unit row
-                        </span>
-                      </div>
-                    )}
-                  </div>
-                </section>
-
-                {site.images?.length > 0 && (
-                  <section className="mt-3 rounded-xl border border-ink-100 p-3 dark:border-ink-800">
-                    <h4 className="mb-2 inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-ink-500 dark:text-ink-400">
-                      <ImagePlus size={13} /> Photos ({site.images.length})
-                    </h4>
+                {/* Photos + videos first: this is what a client sees first */}
+                <section className="mt-3">
+                  {(site.images?.length > 0 || videos.length > 0) && (
                     <div className="flex gap-2 overflow-x-auto pb-1">
-                      {site.images.map((url) => (
+                      {site.images?.map((url) => (
                         <div
                           key={url}
-                          className="relative h-20 w-28 shrink-0 overflow-hidden rounded-lg bg-ink-100"
+                          className="relative h-24 w-36 shrink-0 overflow-hidden rounded-lg bg-ink-100"
                         >
                           <img
                             src={url}
@@ -527,55 +597,54 @@ export default function SiteBrochures({
                           )}
                         </div>
                       ))}
+                      {videos.map((video) => (
+                        <div
+                          key={video._id}
+                          className="relative h-24 w-36 shrink-0 overflow-hidden rounded-lg bg-black"
+                        >
+                          {video.kind === "file" ? (
+                            <video
+                              src={video.url}
+                              controls
+                              preload="metadata"
+                              className="h-full w-full object-cover"
+                            />
+                          ) : (
+                            <a
+                              href={video.url}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="flex h-full w-full flex-col items-center justify-center gap-1 bg-ink-900 px-2 text-center text-white hover:bg-ink-800"
+                            >
+                              <Play size={22} />
+                              <span className="line-clamp-2 text-[11px] font-medium">
+                                {video.name || video.label || "Video link"}
+                              </span>
+                            </a>
+                          )}
+                          {!readOnly && site._id && (
+                            <button
+                              type="button"
+                              onClick={() => removeVideo(site, video)}
+                              className="absolute right-1 top-1 rounded bg-black/60 p-0.5 text-white opacity-80 hover:opacity-100"
+                              aria-label="Remove video"
+                            >
+                              <X size={12} />
+                            </button>
+                          )}
+                        </div>
+                      ))}
                     </div>
-                  </section>
-                )}
-
-                {!readOnly && (
-                  <div className="mt-3 rounded-xl bg-ink-50 p-3 dark:bg-ink-800/40">
-                    <p className="mb-2 text-[11px] font-bold uppercase tracking-wide text-ink-500 dark:text-ink-400">
-                      Add or update
+                  )}
+                  {!site.images?.length && !videos.length && (
+                    <p className="rounded-lg bg-ink-50 px-3 py-2 text-xs text-ink-500 dark:bg-ink-800/60 dark:text-ink-400">
+                      No photos or videos yet.
                     </p>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <label htmlFor={`label-${key}`} className="sr-only">
-                        Brochure name
-                      </label>
-                      <input
-                        id={`label-${key}`}
-                        value={labels[key] || ""}
-                        onChange={(e) =>
-                          setLabels((prev) => ({
-                            ...prev,
-                            [key]: e.target.value,
-                          }))
-                        }
-                        placeholder="Brochure name (optional), e.g. Tower B"
-                        className="input-field !h-9 min-w-0 flex-1 !py-1.5 text-xs"
-                      />
+                  )}
+                  {!readOnly && (
+                    <div className="mt-2 flex flex-wrap items-center gap-2">
                       <label
-                        className={`btn-primary inline-flex cursor-pointer items-center gap-1.5 !px-3 !py-2 text-xs ${busy ? "pointer-events-none opacity-60" : ""}`}
-                      >
-                        {busy ? (
-                          <Loader2 size={13} className="animate-spin" />
-                        ) : (
-                          <UploadCloud size={13} />
-                        )}
-                        {brochures.length || site.legacyBrochure
-                          ? "New brochure"
-                          : "Upload brochure"}
-                        <input
-                          type="file"
-                          accept="application/pdf,.pdf"
-                          className="hidden"
-                          onChange={(e) => {
-                            const file = e.target.files?.[0];
-                            e.target.value = "";
-                            if (file) upload(site, { brochure: file });
-                          }}
-                        />
-                      </label>
-                      <label
-                        className={`btn-secondary inline-flex cursor-pointer items-center gap-1.5 !px-3 !py-2 text-xs ${busy ? "pointer-events-none opacity-60" : ""}`}
+                        className={`btn-secondary inline-flex cursor-pointer items-center gap-1.5 !px-2.5 !py-1.5 text-xs ${busy ? "pointer-events-none opacity-60" : ""}`}
                       >
                         <ImagePlus size={13} /> Photos
                         <input
@@ -593,7 +662,284 @@ export default function SiteBrochures({
                           }}
                         />
                       </label>
+                      <label
+                        className={`btn-secondary inline-flex cursor-pointer items-center gap-1.5 !px-2.5 !py-1.5 text-xs ${busy ? "pointer-events-none opacity-60" : ""}`}
+                        title={`MP4 or 3GP, up to ${MAX_VIDEO_MB} MB (WhatsApp limit)`}
+                      >
+                        <Video size={13} /> Video
+                        <input
+                          type="file"
+                          accept="video/mp4,video/3gpp,.mp4,.3gp"
+                          className="hidden"
+                          onChange={(e) => {
+                            const file = e.target.files?.[0];
+                            e.target.value = "";
+                            if (file) addVideoFile(site, file);
+                          }}
+                        />
+                      </label>
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() =>
+                          setLinkDraft((prev) =>
+                            prev[key] === undefined
+                              ? { ...prev, [key]: "" }
+                              : (() => {
+                                  const next = { ...prev };
+                                  delete next[key];
+                                  return next;
+                                })(),
+                          )
+                        }
+                        className="btn-secondary inline-flex items-center gap-1.5 !px-2.5 !py-1.5 text-xs"
+                      >
+                        <Link2 size={13} /> Video link
+                      </button>
+                      {busy && (
+                        <Loader2
+                          size={15}
+                          className="animate-spin text-ink-400"
+                        />
+                      )}
+                      <span className="text-[11px] text-ink-400">
+                        Video: MP4 up to {MAX_VIDEO_MB} MB
+                      </span>
                     </div>
+                  )}
+                  {!readOnly && linkOpen && (
+                    <div className="mt-2 flex flex-wrap items-center gap-2">
+                      <input
+                        value={linkDraft[key] || ""}
+                        onChange={(e) =>
+                          setLinkDraft((prev) => ({
+                            ...prev,
+                            [key]: e.target.value,
+                          }))
+                        }
+                        placeholder="Paste a video link, e.g. https://youtu.be/…"
+                        className="input-field !h-9 min-w-0 flex-1 !py-1.5 text-xs"
+                        aria-label="Video link"
+                      />
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => addVideoLink(site)}
+                        className="btn-primary !px-3 !py-2 text-xs"
+                      >
+                        Add link
+                      </button>
+                    </div>
+                  )}
+                </section>
+
+                {summary}
+
+                <button
+                  type="button"
+                  onClick={() => toggleExpanded(key)}
+                  aria-expanded={isOpen}
+                  className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-lg border border-ink-200 px-3 py-2 text-xs font-semibold text-brand-700 hover:bg-brand-50 dark:border-ink-700 dark:text-brand-300 dark:hover:bg-brand-900/20"
+                >
+                  {isOpen ? "Hide full details" : "Full details"}
+                  <ChevronDown
+                    size={14}
+                    className={`transition-transform ${isOpen ? "rotate-180" : ""}`}
+                  />
+                </button>
+
+                {isOpen && (
+                  <div className="mt-3 space-y-3">
+                    {details}
+                    <section className="rounded-xl border border-ink-100 p-3 dark:border-ink-800">
+                      <div className="mb-2 flex items-center justify-between gap-2">
+                        <h4 className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-ink-500 dark:text-ink-400">
+                          <FileText size={13} /> Brochure
+                        </h4>
+                        {brochures.length > 1 && (
+                          <span className="text-[11px] text-ink-400">
+                            {brochures.length} versions
+                          </span>
+                        )}
+                      </div>
+                      <div className="space-y-2">
+                        {brochures.length === 0 && !site.legacyBrochure && (
+                          <div className="flex items-start gap-2 rounded-lg border border-dashed border-amber-300 bg-amber-50 px-3 py-2.5 text-xs text-amber-800 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200">
+                            <AlertTriangle
+                              size={14}
+                              className="mt-0.5 shrink-0"
+                            />
+                            <span>
+                              <b>No brochure uploaded.</b> If a customer asks,
+                              the AI cannot send one.
+                            </span>
+                          </div>
+                        )}
+                        {brochures.map((brochure, i) => (
+                          <div
+                            key={brochure._id}
+                            className={`flex flex-wrap items-center gap-3 rounded-lg px-3 py-2.5 ${i === 0 ? "border border-emerald-200 bg-emerald-50/60 dark:border-emerald-900/40 dark:bg-emerald-900/10" : "bg-ink-50 dark:bg-ink-800/60"}`}
+                          >
+                            <FileText
+                              size={20}
+                              className="shrink-0 text-red-600"
+                            />
+                            <div className="min-w-0 flex-1">
+                              <a
+                                href={brochure.url}
+                                target="_blank"
+                                rel="noreferrer"
+                                title={brochure.label || brochure.name}
+                                className="block truncate text-sm font-semibold text-ink-800 hover:underline dark:text-ink-100"
+                              >
+                                {brochure.label || brochure.name}
+                              </a>
+                              <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-ink-500 dark:text-ink-400">
+                                <span>
+                                  Uploaded{" "}
+                                  {new Date(
+                                    brochure.uploadedAt,
+                                  ).toLocaleDateString("en-IN", {
+                                    day: "2-digit",
+                                    month: "short",
+                                    year: "numeric",
+                                  })}
+                                </span>
+                                {i === 0 ? (
+                                  <span className="rounded-full bg-emerald-600 px-2 py-0.5 text-[10px] font-bold text-white">
+                                    Latest · AI sends this
+                                  </span>
+                                ) : (
+                                  <span className="text-ink-400">
+                                    Older version
+                                  </span>
+                                )}
+                              </p>
+                            </div>
+                            <div className="flex shrink-0 items-center gap-1.5">
+                              <a
+                                href={brochure.url}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="btn-secondary inline-flex items-center gap-1 !px-2.5 !py-1 text-xs"
+                                aria-label={`Open ${brochure.name}`}
+                              >
+                                <ExternalLink size={12} /> Open
+                              </a>
+                              {!readOnly && site._id && (
+                                <button
+                                  type="button"
+                                  disabled={busy}
+                                  onClick={() => removeBrochure(site, brochure)}
+                                  className="rounded-lg p-1.5 text-ink-400 hover:bg-red-50 hover:text-red-600"
+                                  aria-label={`Remove ${brochure.name}`}
+                                >
+                                  <Trash2 size={15} />
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        ))}
+                        {!brochures.length && site.legacyBrochure && (
+                          <div className="flex items-center gap-3 rounded-lg bg-ink-50 px-3 py-2.5 dark:bg-ink-800/60">
+                            <FileText
+                              size={20}
+                              className="shrink-0 text-red-600"
+                            />
+                            <a
+                              href={site.legacyBrochure.url}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="min-w-0 flex-1 truncate text-sm font-semibold text-ink-800 hover:underline dark:text-ink-100"
+                            >
+                              {site.legacyBrochure.name}
+                            </a>
+                            <span className="shrink-0 text-[11px] text-ink-400">
+                              Saved on a unit row
+                            </span>
+                          </div>
+                        )}
+                      </div>
+                    </section>
+
+                    {!readOnly && (
+                      <div className="rounded-xl bg-ink-50 p-3 dark:bg-ink-800/40">
+                        <p className="mb-2 text-[11px] font-bold uppercase tracking-wide text-ink-500 dark:text-ink-400">
+                          Add or update brochure
+                        </p>
+                        <div className="flex flex-wrap items-center gap-2">
+                          {onExtractBrochure && (
+                            <label
+                              className={`btn-primary inline-flex cursor-pointer items-center gap-1.5 !px-3 !py-2 text-xs ${busy ? "pointer-events-none opacity-60" : ""}`}
+                              title="AI reads the PDF and fills / updates the project details. You review them before saving."
+                            >
+                              {busy ? (
+                                <Loader2 size={13} className="animate-spin" />
+                              ) : (
+                                <Sparkles size={13} />
+                              )}{" "}
+                              Upload brochure + fill details (AI)
+                              <input
+                                type="file"
+                                accept="application/pdf,.pdf"
+                                className="hidden"
+                                onChange={(e) => {
+                                  const file = e.target.files?.[0];
+                                  e.target.value = "";
+                                  if (file) extractFromBrochure(site, file);
+                                }}
+                              />
+                            </label>
+                          )}
+                          <label htmlFor={`label-${key}`} className="sr-only">
+                            Brochure name
+                          </label>
+                          <input
+                            id={`label-${key}`}
+                            value={labels[key] || ""}
+                            onChange={(e) =>
+                              setLabels((prev) => ({
+                                ...prev,
+                                [key]: e.target.value,
+                              }))
+                            }
+                            placeholder="Brochure name (optional), e.g. Tower B"
+                            className="input-field !h-9 min-w-0 flex-1 !py-1.5 text-xs"
+                          />
+                          <label
+                            className={`${onExtractBrochure ? "btn-secondary" : "btn-primary"} inline-flex cursor-pointer items-center gap-1.5 !px-3 !py-2 text-xs ${busy ? "pointer-events-none opacity-60" : ""}`}
+                          >
+                            {busy && !onExtractBrochure ? (
+                              <Loader2 size={13} className="animate-spin" />
+                            ) : (
+                              <UploadCloud size={13} />
+                            )}
+                            {onExtractBrochure
+                              ? "Save PDF only"
+                              : brochures.length || site.legacyBrochure
+                                ? "New brochure"
+                                : "Upload brochure"}
+                            <input
+                              type="file"
+                              accept="application/pdf,.pdf"
+                              className="hidden"
+                              onChange={(e) => {
+                                const file = e.target.files?.[0];
+                                e.target.value = "";
+                                if (file) upload(site, { brochure: file });
+                              }}
+                            />
+                          </label>
+                        </div>
+                        {onExtractBrochure && (
+                          <p className="mt-2 text-[11px] text-ink-400">
+                            "AI" reads the brochure (up to 10 MB) and fills the
+                            details, which also show in the Excel sheet. "Save
+                            PDF only" just stores the file.
+                          </p>
+                        )}
+                      </div>
+                    )}
                   </div>
                 )}
               </article>

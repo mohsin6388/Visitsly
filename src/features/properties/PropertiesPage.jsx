@@ -239,6 +239,37 @@ export default function PropertiesPage() {
   // UPLOAD BROCHURE + IMAGES
   // ==========================================
 
+  // Card → "Upload brochure + fill details (AI)": AI reads the PDF, then the owner reviews the details.
+  // The project name is pinned to the card's project, so the sheet row of that project is updated
+  // (not duplicated).
+  const handleSiteBrochureExtract = async (site, file) => {
+    if (!/\.pdf$/i.test(file.name) && file.type !== "application/pdf") {
+      throw new Error("Please select a valid PDF brochure.");
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      throw new Error("Brochure PDF must be 10 MB or smaller.");
+    }
+    try {
+      const res = await propertyApi.extractBrochure({
+        brochure: file,
+        images: [],
+      });
+      setReviewResult({
+        ...res.data,
+        extracted: { ...res.data.extracted, projectName: site.name },
+      });
+    } catch (error) {
+      throw new Error(
+        (typeof error?.response?.data === "object" &&
+          error?.response?.data?.error) ||
+          uploadErrorMessage(
+            error,
+            "Could not read this brochure. Please try again.",
+          ),
+      );
+    }
+  };
+
   const handleBrochureUpload = async () => {
     if (!brochureFile && propertyImages.length === 0) {
       setBrochureError(
@@ -433,6 +464,7 @@ export default function PropertiesPage() {
           focusSite={focusSite}
           onFocusHandled={() => setFocusSite("")}
           onChanged={refreshSheet}
+          onExtractBrochure={handleSiteBrochureExtract}
           onEdit={(property) => {
             setEditingProperty(property);
             setShowForm(true);
