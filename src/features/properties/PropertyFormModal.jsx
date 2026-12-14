@@ -179,6 +179,8 @@ const isHttpUrl = (u) => {
 export default function PropertyFormModal({ property, onClose, onSaved }) {
   const mk = useMarket();
   const isEdit = Boolean(property);
+  // const isBuilder = useAuthStore((s) => s.org?.businessType) === "builder";
+  const isOwner = useOrgRole() === "owner";
   const isBuilder = useAuthStore((s) => s.org?.businessType) === "builder";
   // Team members the owner can hand this property's enquiries to.
   const [team, setTeam] = useState([]);
