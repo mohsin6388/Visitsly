@@ -26,7 +26,7 @@ export function toInternational(country, national) {
  * small "🇮🇳 +91" chip; a native <select> sits on top of it (invisible) so
  * the picker is accessible and works well on phones.
  */
-export default function PhoneInput({ id = 'phone', country, onCountryChange, value, onChange, placeholder = 'Mobile number', invalid = false, inputClassName = 'auth-input' }) {
+export default function PhoneInput({ id = 'phone', country, onCountryChange, value, onChange, placeholder = 'Mobile number', invalid = false, inputClassName = 'auth-input', countries }) {
   const dial = DIAL_CODE[country] ? `+${DIAL_CODE[country]}` : '+';
   return (
     <div className="flex gap-2">
@@ -40,7 +40,7 @@ export default function PhoneInput({ id = 'phone', country, onCountryChange, val
           onChange={(e) => onCountryChange(e.target.value)}
           className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
         >
-          {DIAL_OPTIONS.map(([code, d, name]) => (
+          {DIAL_OPTIONS.filter(([code]) => !countries || countries.includes(code)).map(([code, d, name]) => (
             <option key={code} value={code}>{`${name} (${d})`}</option>
           ))}
         </select>

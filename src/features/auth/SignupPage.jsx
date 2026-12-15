@@ -7,7 +7,12 @@ import LegalLinks from "../../components/LegalLinks.jsx";
 import { detectCountry, initialCountry } from "../../lib/country.js";
 import { money } from "../../lib/saas.jsx";
 import PhoneInput, { toInternational } from "../../components/PhoneInput.jsx";
-import { AuthHeading, AuthTabs } from "./AuthParts.jsx";
+import { AuthHeading } from "./AuthParts.jsx";
+
+// Signup accepts Indian and UAE mobile numbers only.
+const PHONE_COUNTRIES = ["IN", "AE"];
+const PHONE_PATTERN = /^\+(91[6-9]\d{9}|9715\d{8})$/;
+const phoneCountry = (code) => (code === "AE" ? "AE" : "IN");
 
 // Defined outside the page so inputs keep focus while typing.
 function Field({ id, label, error, children }) {
@@ -34,7 +39,9 @@ export default function SignupPage() {
   const [params] = useSearchParams();
   const [form, setForm] = useState({ email: "", phone: "", password: "" });
   // Dial-code country: detected (IP → browser), always changeable.
-  const [dialCountry, setDialCountry] = useState(() => initialCountry());
+  const [dialCountry, setDialCountry] = useState(() =>
+    phoneCountry(initialCountry()),
+  );
   const [detected, setDetected] = useState(() => initialCountry());
   const dialTouched = useRef(false);
   const [showPassword, setShowPassword] = useState(false);
@@ -53,7 +60,7 @@ export default function SignupPage() {
     detectCountry().then(({ country }) => {
       if (!alive) return;
       setDetected(country);
-      if (!dialTouched.current) setDialCountry(country);
+      if (!dialTouched.current) setDialCountry(phoneCountry(country));
     });
     return () => {
       alive = false;
@@ -77,8 +84,8 @@ export default function SignupPage() {
     setError("");
     setFieldErrors({});
     const phone = toInternational(dialCountry, form.phone);
-    if (!phone) {
-      setFieldErrors({ phone: "Enter your mobile number" });
+    if (!PHONE_PATTERN.test(phone)) {
+      setFieldErrors({ phone: "Enter a valid India or UAE mobile number" });
       return;
     }
     setLoading(true);
@@ -141,9 +148,7 @@ export default function SignupPage() {
       <AuthHeading bold="Start your free trial">
         {plans?.trialDays || 7} days free. No card needed.
       </AuthHeading>
-      <div className="mt-4">
-        <AuthTabs active="signup" />
-      </div>
+      <div className="mt-5" />
       {chosen && (
         <div className="mb-4 flex items-center gap-2 rounded-xl border border-lp-teal/25 bg-lp-teal/10 px-3 py-2 text-sm text-lp-ink">
           <CheckCircle2 size={16} /> Plan: <strong>{chosen.name}</strong> —{" "}
@@ -174,9 +179,12 @@ export default function SignupPage() {
               <button
                 key={code}
                 type="button"
-                onClick={() => setBizCountry(code)}
+                onClick={() => {
+                  setBizCountry(code);
+                  if (!dialTouched.current) setDialCountry(code);
+                }}
                 aria-pressed={signupCountry === code}
-                className={`flex-1 rounded-xl border px-3 py-2 text-sm font-medium ${signupCountry === code ? "border-brand-600 bg-brand-50 text-brand-700" : "border-ink-200 text-ink-700 hover:bg-ink-50"}`}
+                className={`flex-1 rounded-xl border px-3 py-2 text-sm font-medium ${signupCountry === code ? "border-[#2563eb] bg-[#eff5ff] text-[#1d4ed8]" : "border-ink-200 text-ink-700 hover:bg-ink-50"}`}
               >
                 {name}
               </button>
@@ -190,6 +198,7 @@ export default function SignupPage() {
         >
           <PhoneInput
             id="phone"
+            countries={PHONE_COUNTRIES}
             country={dialCountry}
             onCountryChange={(c) => {
               dialTouched.current = true;

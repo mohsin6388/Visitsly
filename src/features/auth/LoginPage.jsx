@@ -10,7 +10,7 @@ import {
 } from "lucide-react";
 import { authApi } from "../../api/authApi.js";
 import { useAuthStore } from "../../store/authStore.js";
-import { AuthHeading, AuthTabs } from "./AuthParts.jsx";
+import { AuthHeading } from "./AuthParts.jsx";
 
 export default function LoginPage() {
   const [form, setForm] = useState({ email: "", password: "" });
@@ -63,13 +63,11 @@ export default function LoginPage() {
 
   return (
     <div className="login-form-shell w-full">
-      <AuthHeading bold="Welcome back" />
+      <AuthHeading bold="Welcome back">
+        Log in to your Visitsly account.
+      </AuthHeading>
 
-      <div className="mt-4">
-        <AuthTabs active="login" />
-      </div>
-
-      <form className="space-y-4" onSubmit={handleSubmit}>
+      <form className="mt-6 space-y-4" onSubmit={handleSubmit}>
         {sessionExpired && !error && (
           <div
             role="status"

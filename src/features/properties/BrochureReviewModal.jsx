@@ -288,18 +288,14 @@ export default function BrochureReviewModal({ result, onCancel, onSaved }) {
             {input("city", "City")}
             {input(
               "budgetMin",
-              "(mk.isAE ? 'Price from (AED)' : 'Price from (₹)')",
+              mk.isAE ? "Price from (AED)" : "Price from (₹)",
               {
                 input: { inputMode: "numeric", placeholder: "e.g. 5000000" },
               },
             )}
-            {input(
-              "budgetMax",
-              "(mk.isAE ? 'Price to (AED)' : 'Price to (₹)')",
-              {
-                input: { inputMode: "numeric", placeholder: "e.g. 9000000" },
-              },
-            )}
+            {input("budgetMax", mk.isAE ? "Price to (AED)" : "Price to (₹)", {
+              input: { inputMode: "numeric", placeholder: "e.g. 9000000" },
+            })}
             {input("sizeSqft", "Size (sq ft)", {
               input: { inputMode: "numeric" },
             })}

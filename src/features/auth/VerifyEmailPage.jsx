@@ -138,7 +138,8 @@ export default function VerifyEmailPage() {
               type="email"
               autoComplete="email"
               required
-              className="auth-input px-4"
+              className="auth-input px-4 read-only:bg-slate-100 read-only:text-slate-500"
+              readOnly={Boolean(params.get("email"))}
               placeholder="name@company.com"
               value={email}
               onChange={(event) => setEmail(event.target.value)}
