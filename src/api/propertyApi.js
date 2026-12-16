@@ -57,6 +57,16 @@ export const propertyApi = {
       .post("/properties/brochure/extract", form, { timeout: 180000 })
       .then((r) => r.data);
   },
+  // Builder: upload floor plans / master plan / legal documents (images or PDF, up to 10 files).
+  // Response: { data: { urls: [...], files: [{ url, publicId, originalName, type }] } }
+  uploadFloorPlans: (files = []) => {
+    const form = new FormData();
+    files.forEach((f) => form.append("files", f));
+    return api
+      .post("/properties/floor-plans", form, { timeout: 120000 })
+      .then((r) => r.data);
+  },
+
   confirmBrochure: (payload) =>
     api
       .post("/properties/brochure/confirm", payload, { timeout: 60000 })

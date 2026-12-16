@@ -6,6 +6,7 @@ import { uploadErrorMessage } from "../../lib/uploadError.js";
 import { useMarket } from "../../lib/market.js";
 import { orgApi } from "../../api/saasApi.js";
 import { useOrgRole, useAuthStore } from "../../store/authStore.js";
+import BuilderPropertyWizard from "./BuilderPropertyWizard.jsx";
 import {
   InventorySummary,
   UnitMixEditor,
@@ -176,7 +177,7 @@ const isHttpUrl = (u) => {
 /* Main component                                                      */
 /* ------------------------------------------------------------------ */
 
-export default function PropertyFormModal({ property, onClose, onSaved }) {
+function LegacyPropertyForm({ property, onClose, onSaved }) {
   const mk = useMarket();
   const isEdit = Boolean(property);
   // const isBuilder = useAuthStore((s) => s.org?.businessType) === "builder";
@@ -1330,5 +1331,18 @@ function ChargeCard({
         </div>
       )}
     </div>
+  );
+}
+
+/**
+ * Builder accounts get the new 8-step project form (configurations, towers, phases,
+ * RERA, specs, charges). Broker and Agency keep the original form exactly as it was.
+ */
+export default function PropertyFormModal(props) {
+  const isBuilder = useAuthStore((st) => st.org?.businessType) === "builder";
+  return isBuilder ? (
+    <BuilderPropertyWizard {...props} />
+  ) : (
+    <LegacyPropertyForm {...props} />
   );
 }

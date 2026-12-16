@@ -4,6 +4,8 @@ import { propertyApi } from "../../api/propertyApi.js";
 import { confirmDialog, toast } from "../../components/ui/index.jsx";
 import { uploadErrorMessage } from "../../lib/uploadError.js";
 import { useMarket } from "../../lib/market.js";
+import { useAuthStore } from "../../store/authStore.js";
+import BuilderPropertyWizard from "./BuilderPropertyWizard.jsx";
 
 const PROPERTY_TYPES = [
   "Apartment",
@@ -99,7 +101,7 @@ function TagEditor({ id, tags, onChange }) {
  * Second step of "Add Property Brochure": the AI-extracted details in editable inputs.
  * Nothing exists in the database until "Save property" (POST /properties/brochure/confirm).
  */
-export default function BrochureReviewModal({ result, onCancel, onSaved }) {
+function LegacyBrochureReview({ result, onCancel, onSaved }) {
   const mk = useMarket();
   const { extracted = {}, brochure, warnings = [] } = result;
   const initial = useMemo(
@@ -414,5 +416,62 @@ export default function BrochureReviewModal({ result, onCancel, onSaved }) {
         </div>
       </div>
     </div>
+  );
+}
+
+/**
+ * Builder: the AI-extracted brochure data opens in the same 8-step project form used for
+ * manual entry (configurations, towers, phases, RERA, specs, charges), with the AI warnings
+ * and source pages shown. Nothing is saved until "Save project" (POST /properties/brochure/confirm).
+ */
+function BuilderBrochureReview({ result, onCancel, onSaved }) {
+  const { extracted = {}, brochure, warnings = [] } = result;
+  const initialData = useMemo(
+    () => ({ ...extracted, images: result.images || [] }),
+    [extracted, result.images],
+  );
+
+  const close = async () => {
+    const ok = await confirmDialog({
+      title: "Discard these details?",
+      message:
+        "Nothing has been saved yet. The extracted details will be discarded.",
+      confirmLabel: "Discard",
+      cancelLabel: "Keep editing",
+      danger: true,
+    });
+    if (ok) onCancel();
+  };
+
+  const save = async (payload) => {
+    const res = await propertyApi.confirmBrochure({
+      ...payload,
+      brochure,
+      images: payload.images || [],
+    });
+    toast.success("Project saved.");
+    if (res.data?.warnings?.length) toast.info(res.data.warnings[0]);
+    onSaved(res.data?.property);
+  };
+
+  return (
+    <BuilderPropertyWizard
+      initialData={initialData}
+      warnings={warnings}
+      notice="These details were read from your brochure by AI. Check every step, fix anything wrong and add what is missing. Nothing is saved until you press Save project."
+      title="Review brochure details"
+      submitLabel="Save project"
+      onSubmit={save}
+      onClose={close}
+    />
+  );
+}
+
+export default function BrochureReviewModal(props) {
+  const isBuilder = useAuthStore((st) => st.org?.businessType) === "builder";
+  return isBuilder ? (
+    <BuilderBrochureReview {...props} />
+  ) : (
+    <LegacyBrochureReview {...props} />
   );
 }
